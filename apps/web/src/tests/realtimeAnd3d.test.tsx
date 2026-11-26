@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseModuleFromHash } from "../app/router";
 import { AetherCore } from "../components/AetherCore";
 import { SidebarNav } from "../components/SidebarNav";
 import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
+import { GestureIntelligenceView } from "../modules/MultimodalModules";
 import { RealtimeConnectionManager } from "../services/realtime/connectionManager";
+import { useHudStore } from "../stores/hudStore";
 import { resolveQualityTier, type GraphicsCapabilities } from "../three/gpuDetect";
 import { parseIncomingWsMessage } from "../types/events";
 
@@ -195,5 +197,81 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
       />
     );
     expect(screen.getByText("MIC ACTIVE")).toBeTruthy();
+  });
+
+  it("defaults to Standard Mode and explicitly toggles Immersive 3D Mode", () => {
+    useHudStore.getState().setImmersiveMode(false);
+    render(
+      <AetherCore
+        coreState="IDLE"
+        activeModel="aether-offline-v1"
+        taskTitle="Standby"
+        deviceCount={2}
+        cpuPercent={12}
+        audioLevel={0}
+        sentinelState="SECURE"
+        reducedMotion={true}
+      />
+    );
+    const toggleBtn = screen.getByRole("button", { name: /ENTER IMMERSIVE 3D/i });
+    expect(toggleBtn.getAttribute("aria-pressed")).toBe("false");
+    act(() => {
+      fireEvent.click(toggleBtn);
+    });
+    expect(useHudStore.getState().immersiveMode).toBe(true);
+    expect(screen.getByRole("button", { name: /EXIT IMMERSIVE 3D/i })).toBeTruthy();
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: /EXIT IMMERSIVE 3D/i }));
+    });
+    expect(useHudStore.getState().immersiveMode).toBe(false);
+  });
+
+  it("keeps laptop camera off by default, stops cleanly, and handles denied permissions", async () => {
+    const stopTrack = vi.fn();
+    const getUserMedia = vi
+      .fn()
+      .mockResolvedValueOnce({ getTracks: () => [{ stop: stopTrack }] })
+      .mockRejectedValueOnce(new Error("PermissionDeniedError"));
+
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      mediaDevices: { getUserMedia },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ profiles: [] }),
+      })
+    );
+
+    render(<GestureIntelligenceView onLockedError={() => {}} onNavigate={() => {}} />);
+
+    // Camera is never started automatically
+    expect(screen.getByText(/PRIVACY: LOCAL BROWSER TRACKING ONLY/i)).toBeTruthy();
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    // Explicit opt-in activation -> active indicator -> stop control releases tracks
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /ENABLE CAMERA \(OPT-IN\)/i }));
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByText("CAMERA ACTIVE")).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /STOP CAMERA/i }));
+    });
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Webcam stopped.")).toBeTruthy();
+
+    // Denied permission falls back gracefully without crashing
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /ENABLE CAMERA \(OPT-IN\)/i }));
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/Webcam permission denied or hardware missing/i)).toBeTruthy()
+    );
   });
 });

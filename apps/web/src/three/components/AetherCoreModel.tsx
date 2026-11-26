@@ -106,6 +106,33 @@ export function AetherCoreModel({ coreState, cpuPercent, audioLevel }: AetherCor
         />
       </mesh>
 
+      {/* Stylized Original Armored Synthetic Bust Silhouette (Low-Poly Structural Ribs & Visor) */}
+      <group position={[0, -0.08, -0.22]}>
+        {/* Cranial helm & glowing visor strip */}
+        <mesh position={[0, 1.38, 0]}>
+          <cylinderGeometry args={[0.3, 0.36, 0.62, 6]} />
+          <meshStandardMaterial color="#0A1B2A" metalness={0.85} roughness={0.28} wireframe />
+        </mesh>
+        <mesh position={[0, 1.44, 0.31]}>
+          <boxGeometry args={[0.36, 0.06, 0.04]} />
+          <meshStandardMaterial color={primaryHex} emissive={primaryHex} emissiveIntensity={1.1} />
+        </mesh>
+        {/* Collar & Sternum Housing */}
+        <mesh position={[0, 0.88, 0]} rotation={[0.12, 0, 0]}>
+          <cylinderGeometry args={[0.42, 0.78, 0.42, 6]} />
+          <meshStandardMaterial color={secondaryHex} metalness={0.75} roughness={0.32} wireframe />
+        </mesh>
+        {/* Left & Right Pauldron Armor Plates */}
+        <mesh position={[-1.08, 0.45, -0.05]} rotation={[0, 0, 0.42]}>
+          <boxGeometry args={[0.72, 0.44, 0.48]} />
+          <meshStandardMaterial color={primaryHex} metalness={0.8} roughness={0.25} wireframe />
+        </mesh>
+        <mesh position={[1.08, 0.45, -0.05]} rotation={[0, 0, -0.42]}>
+          <boxGeometry args={[0.72, 0.44, 0.48]} />
+          <meshStandardMaterial color={primaryHex} metalness={0.8} roughness={0.25} wireframe />
+        </mesh>
+      </group>
+
       {/* Segmented Outer Calibrated Torus Rings (Ref 05 & 07) */}
       <mesh ref={outerRingRef}>
         <torusGeometry args={[1.62, 0.032, 16, 72]} />

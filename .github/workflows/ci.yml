@@ -1,0 +1,113 @@
+name: AETHER CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-and-hygiene:
+    name: Security, Secrets & Workflow Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@5043d30437de73e5e7500b5c41676e0c30aa54f2
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@66f83c8206e0997178c8fd7bf1da9efccf5dd388
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Run static security, secret, and workflow pinning checks
+        run: python scripts/verify_ci_checks.py --ci
+
+      - name: Audit frontend production dependencies
+        run: npm --prefix apps/web audit --omit=dev --audit-level=high
+
+  backend-quality-and-ai-evals:
+    name: Backend Lint, Typecheck, Security & AI Evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@5043d30437de73e5e7500b5c41676e0c30aa54f2
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies and dev tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Lint Python source with Ruff
+        run: ruff check backend services tests scripts
+
+      - name: Static typecheck with Mypy
+        run: python -m mypy backend services
+
+      - name: Run pytest suite (unit, security boundaries, integration & AI evals)
+        env:
+          AETHER_ENV: test
+        run: pytest tests -v
+
+  frontend-quality-and-3d:
+    name: Frontend Typecheck, Tests & 3D Bundle Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@66f83c8206e0997178c8fd7bf1da9efccf5dd388
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Setup Python 3.12 for asset verification
+        uses: actions/setup-python@5043d30437de73e5e7500b5c41676e0c30aa54f2
+        with:
+          python-version: "3.12"
+
+      - name: Install frontend dependencies reproducibly
+        run: npm --prefix apps/web ci
+
+      - name: Run TypeScript typecheck
+        run: npm --prefix apps/web run typecheck
+
+      - name: Run Vitest suite (HUD, 3D fallbacks, camera consent & routing)
+        run: npm --prefix apps/web run test
+
+      - name: Build production Vite SPA
+        run: npm --prefix apps/web run build
+
+      - name: Verify built dist assets & references
+        run: python scripts/verify_ci_checks.py --check-dist
+
+      - name: Upload built frontend artifact for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aether-web-dist
+          path: apps/web/dist
+          retention-days: 7

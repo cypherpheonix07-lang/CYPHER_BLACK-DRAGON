@@ -24,6 +24,7 @@ interface HudStoreState {
   sentinel: SentinelState | null;
   qualityTierOverride: QualityTier | "AUTO";
   sidebarCollapsed: boolean;
+  immersiveMode: boolean;
   wsStatus: WsConnectionStatus;
   wsLastUpdatedAt: number | null;
   wsError: string | null;
@@ -38,6 +39,7 @@ interface HudStoreState {
   setSentinel: (s: SentinelState | null) => void;
   setQualityTierOverride: (tier: QualityTier | "AUTO") => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  setImmersiveMode: (immersive: boolean) => void;
   setWsConnection: (status: WsConnectionStatus, lastUpdatedAt: number | null, error: string | null) => void;
   setAssistantPhase: (phase: AssistantExecutionPhase) => void;
   setActionLifecycle: (phase: ActionLifecyclePhase, detail?: string) => void;
@@ -54,6 +56,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   sentinel: null,
   qualityTierOverride: "AUTO",
   sidebarCollapsed: false,
+  immersiveMode: false,
   wsStatus: "disconnected",
   wsLastUpdatedAt: null,
   wsError: null,
@@ -68,6 +71,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   setSentinel: (sentinel) => set({ sentinel }),
   setQualityTierOverride: (qualityTierOverride) => set({ qualityTierOverride }),
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+  setImmersiveMode: (immersiveMode) => set({ immersiveMode }),
   setWsConnection: (wsStatus, wsLastUpdatedAt, wsError) =>
     set({ wsStatus, wsLastUpdatedAt, wsError }),
   setAssistantPhase: (assistantPhase) => set({ assistantPhase }),

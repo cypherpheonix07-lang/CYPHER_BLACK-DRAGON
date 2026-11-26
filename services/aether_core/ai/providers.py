@@ -46,6 +46,24 @@ async def probe_ollama(base_url: str) -> Dict[str, Any]:
         return {"available": False, "latency_ms": None, "error": str(exc)}
 
 
+async def _run_with_retry(fn: Any) -> Any:
+    """Execute async provider request with bounded single transient retry."""
+    last_exc: Optional[Exception] = None
+    for attempt in range(2):
+        try:
+            return await fn()
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc).lower()
+            transient = any(tok in msg for tok in ("429", "503", "timeout", "temporarily", "rate limit"))
+            if attempt == 0 and transient:
+                await asyncio.sleep(0.35)
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+
+
 async def call_openai(
     *,
     api_key: str,
@@ -56,12 +74,14 @@ async def call_openai(
     from openai import AsyncOpenAI
 
     t0 = time.perf_counter()
-    client = AsyncOpenAI(api_key=api_key)
+    client = AsyncOpenAI(api_key=api_key, timeout=25.0, max_retries=1)
     payload_msgs = [{"role": "system", "content": system_prompt}] + messages
-    resp = await client.chat.completions.create(
-        model=model,
-        messages=payload_msgs,  # type: ignore[arg-type]
-        temperature=0.3,
+    resp = await _run_with_retry(
+        lambda: client.chat.completions.create(
+            model=model,
+            messages=payload_msgs,  # type: ignore[arg-type]
+            temperature=0.3,
+        )
     )
     lat = round((time.perf_counter() - t0) * 1000, 1)
     text = resp.choices[0].message.content or ""
@@ -89,17 +109,19 @@ async def call_anthropic(
     from anthropic import AsyncAnthropic
 
     t0 = time.perf_counter()
-    client = AsyncAnthropic(api_key=api_key)
+    client = AsyncAnthropic(api_key=api_key, timeout=25.0, max_retries=1)
     anth_msgs = [
         {"role": "assistant" if m["role"] == "assistant" else "user", "content": m["content"]}
         for m in messages
         if m["role"] in ("user", "assistant")
     ]
-    resp = await client.messages.create(
-        model=model,
-        max_tokens=1024,
-        system=system_prompt,
-        messages=anth_msgs,  # type: ignore[arg-type]
+    resp = await _run_with_retry(
+        lambda: client.messages.create(
+            model=model,
+            max_tokens=1024,
+            system=system_prompt,
+            messages=anth_msgs,  # type: ignore[arg-type]
+        )
     )
     lat = round((time.perf_counter() - t0) * 1000, 1)
     blocks = [getattr(b, "text", "") for b in resp.content]

@@ -1,0 +1,8 @@
+# Require review from repository maintainers before modifying critical paths.
+# Replace @owner with your GitHub handle/team when pushing to GitHub.
+*                                   @owner
+/.github/                           @owner
+/services/aether_core/security/     @owner
+/services/aether_core/crypto.py     @owner
+/apps/web/package.json              @owner
+/pyproject.toml                     @owner

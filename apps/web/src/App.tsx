@@ -73,6 +73,7 @@ export function App() {
     sentinel,
     qualityTierOverride,
     sidebarCollapsed,
+    immersiveMode,
     wsStatus,
     wsLastUpdatedAt,
     wsError,
@@ -83,6 +84,7 @@ export function App() {
     setTelemetry,
     setSentinel,
     setSidebarCollapsed,
+    setImmersiveMode,
     setWsConnection,
     pushRealtimeEvent,
     pushNotification,
@@ -292,7 +294,7 @@ export function App() {
 
   return (
     <div className="hud-micro-grid relative min-h-screen overflow-x-hidden text-[#E6F8FF]">
-      <ParticleBackground reducedMotion={reducedMotion} performanceMode={performanceMode} />
+      <ParticleBackground enabled={immersiveMode} reducedMotion={reducedMotion} performanceMode={performanceMode} />
 
       {isLocked && (
         <AuthPortal
@@ -335,6 +337,19 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={immersiveMode}
+              onClick={() => setImmersiveMode(!immersiveMode)}
+              className={`font-mono-tech rounded border px-2 py-1 text-[10px] uppercase transition ${
+                immersiveMode
+                  ? "border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]"
+                  : "border-[#00E5FF]/30 bg-[#08101C] text-[#9ED6EC] hover:border-[#00E5FF]"
+              }`}
+            >
+              {immersiveMode ? "IMMERSIVE 3D" : "STANDARD MODE"}
+            </button>
+
             <DataFreshnessBadge
               source="LIVE BUS"
               lastUpdatedAt={wsLastUpdatedAt}

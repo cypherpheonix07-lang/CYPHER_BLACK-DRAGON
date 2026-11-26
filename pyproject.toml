@@ -66,3 +66,28 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = false
+warn_unused_configs = false
+
+[[tool.mypy.overrides]]
+module = [
+    "psutil.*",
+    "onnxruntime.*",
+    "sounddevice.*",
+    "pyttsx3.*",
+    "faster_whisper.*",
+    "google_auth_oauthlib.*",
+    "googleapiclient.*",
+    "cv2.*",
+    "mediapipe.*",
+    "paho.*",
+    "win32api.*",
+]
+ignore_missing_imports = true

@@ -2,12 +2,14 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 interface Props {
+  enabled?: boolean;
   reducedMotion?: boolean;
   performanceMode?: boolean;
   accentHex?: string;
 }
 
 export function ParticleBackground({
+  enabled = false,
   reducedMotion = false,
   performanceMode = false,
   accentHex = "#00E5FF",
@@ -16,7 +18,7 @@ export function ParticleBackground({
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || reducedMotion || performanceMode) return;
+    if (!el || !enabled || reducedMotion || performanceMode) return;
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {

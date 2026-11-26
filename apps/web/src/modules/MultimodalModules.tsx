@@ -582,9 +582,35 @@ export function GestureIntelligenceView({ onLockedError, onNavigate }: { onLocke
             </Suspense>
           </div>
           <p className="font-mono-tech mt-2 text-[11px] text-[#8AB6CB]">{trackingNote}</p>
+
+          {/* Opt-In Camera Disclosure & Active Stop Guardrail */}
+          <div className="mt-2 rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-2 text-[10px] text-[#9CC7DB]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono-tech uppercase text-[#00E5FF]">
+                PRIVACY: LOCAL BROWSER TRACKING ONLY
+              </span>
+              {camActive && (
+                <span className="font-mono-tech animate-pulse rounded border border-[#00FFA3]/60 bg-[#00FFA3]/15 px-1.5 py-0.5 text-[9px] text-[#00FFA3]">
+                  CAMERA ACTIVE
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-[#7DA7BE]">
+              Webcam access is opt-in and off by default. Frames are processed locally in-browser and never recorded or uploaded. Gesture mappings trigger low-risk UI controls; test buttons below provide full keyboard/mouse access.
+            </p>
+          </div>
+
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <button type="button" onClick={toggleWebcam} className="font-mono-tech rounded border border-[#00E5FF]/60 bg-[#00E5FF]/15 px-3 py-1.5 text-xs text-[#00E5FF]">
-              <Hand className="mr-1 inline h-3.5 w-3.5" /> {camActive ? "STOP WEBCAM" : "START WEBCAM"}
+            <button
+              type="button"
+              onClick={toggleWebcam}
+              className={`font-mono-tech rounded border px-3 py-1.5 text-xs ${
+                camActive
+                  ? "border-[#FF2A2A]/70 bg-[#FF2A2A]/20 text-[#FF8A8A]"
+                  : "border-[#00E5FF]/60 bg-[#00E5FF]/15 text-[#00E5FF]"
+              }`}
+            >
+              <Hand className="mr-1 inline h-3.5 w-3.5" /> {camActive ? "STOP CAMERA" : "ENABLE CAMERA (OPT-IN)"}
             </button>
             {(["open_palm", "closed_fist", "pinch", "two_finger_point", "thumbs_up"] as const).map((p) => (
               <button

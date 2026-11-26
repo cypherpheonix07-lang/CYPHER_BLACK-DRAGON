@@ -1,0 +1,77 @@
+name: AETHER Release & Verification
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-smoke-test:
+    name: Build Reproducible Release & Run Health Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@5043d30437de73e5e7500b5c41676e0c30aa54f2
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@66f83c8206e0997178c8fd7bf1da9efccf5dd388
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install Python & frontend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          npm --prefix apps/web ci
+
+      - name: Build & verify SPA bundle
+        run: |
+          npm --prefix apps/web run build
+          python scripts/verify_ci_checks.py --ci --check-dist
+
+      - name: Run live Uvicorn health, SPA & WebSocket smoke test
+        env:
+          AETHER_ENV: test
+        run: pytest tests/integration/test_live_server_and_websocket.py -v
+
+      - name: Package release archive & SHA-256 manifest
+        run: |
+          mkdir -p release_bundle
+          tar -czf release_bundle/aether-web-dist.tar.gz -C apps/web/dist .
+          sha256sum release_bundle/aether-web-dist.tar.gz > release_bundle/SHA256SUMS.txt
+
+      - name: Upload signed release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aether-release-bundle
+          path: release_bundle
+          retention-days: 30
+
+  production-approval-gate:
+    name: Production Promotion Gate
+    needs: build-and-smoke-test
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Confirm manual approval & rollback instructions
+        run: |
+          echo "Production release approved for deployment."
+          echo "Rollback procedure: re-deploy previous release artifact archive matching verified SHA-256 in release_bundle/SHA256SUMS.txt."

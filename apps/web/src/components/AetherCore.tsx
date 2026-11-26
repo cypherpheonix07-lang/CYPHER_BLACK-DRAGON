@@ -1,6 +1,7 @@
 import { Suspense, useState } from "react";
 import { motion } from "framer-motion";
 import { Box, Eye } from "lucide-react";
+import { useHudStore } from "../stores/hudStore";
 import type { QualityTier } from "../styles/tokens";
 import { LazyAetherCoreScene } from "../three";
 import type { CoreVisualState, ModuleId } from "../types/aether";
@@ -61,7 +62,7 @@ export function AetherCore({
   onNavigate,
   onToggleListening,
 }: AetherCoreProps) {
-  const [reactorMode, setReactorMode] = useState<"3d" | "schematic">("3d");
+  const { immersiveMode, setImmersiveMode } = useHudStore();
   const [wireframeOverlay, setWireframeOverlay] = useState(showWireframeBust);
   const palette = STATE_COLOR[coreState];
   const tickCount = 60;
@@ -98,10 +99,15 @@ export function AetherCore({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setReactorMode((m) => (m === "3d" ? "schematic" : "3d"))}
-            className="font-mono-tech inline-flex items-center gap-1 rounded border border-[#00E5FF]/35 bg-[#08101C] px-2 py-0.5 text-[10px] text-[#00E5FF] hover:border-[#00E5FF]"
+            aria-pressed={immersiveMode}
+            onClick={() => setImmersiveMode(!immersiveMode)}
+            className={`font-mono-tech inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] hover:border-[#00E5FF] ${
+              immersiveMode
+                ? "border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]"
+                : "border-[#00E5FF]/35 bg-[#08101C] text-[#9ED6EC]"
+            }`}
           >
-            <Box className="h-3 w-3" /> {reactorMode === "3d" ? "3D REACTOR" : "2D SCHEMATIC"}
+            <Box className="h-3 w-3" /> {immersiveMode ? "EXIT IMMERSIVE 3D" : "ENTER IMMERSIVE 3D"}
           </button>
           <button
             type="button"
@@ -133,13 +139,13 @@ export function AetherCore({
           ))}
         </div>
 
-        {/* Center Reactor: Real-time Three.js R3F Shader Core or Schematic SVG Blueprint */}
-        {reactorMode === "3d" && !reducedMotion ? (
+        {/* Center Reactor: Standard SVG Schematic (Default Safe Mode) or Optional Immersive 3D Bust Core */}
+        {immersiveMode && !reducedMotion ? (
           <div className="relative w-[300px] sm:w-[340px]">
             <Suspense
               fallback={
                 <div className="font-mono-tech flex h-[280px] items-center justify-center text-[11px] text-[#00E5FF]">
-                  MOUNTING 3D REACTOR...
+                  MOUNTING IMMERSIVE 3D REACTOR...
                 </div>
               }
             >
@@ -155,7 +161,7 @@ export function AetherCore({
               />
             </Suspense>
 
-            {/* Accessible interactive HUD overlay inside 3D core stage */}
+            {/* Accessible interactive HUD overlay outside WebGL canvas */}
             <button
               type="button"
               onClick={onToggleListening}
@@ -188,13 +194,18 @@ export function AetherCore({
             />
 
             <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible">
-              {/* Schematic Wireframe Chassis (Ref 02 & Ref 04 motif) */}
+              {/* Schematic Wireframe Synthetic Bust & Hexagonal Telemetry Clusters */}
               {wireframeOverlay && (
-                <g opacity="0.26" stroke={palette.primary} strokeWidth="0.9" fill="none">
+                <g opacity="0.28" stroke={palette.primary} strokeWidth="0.9" fill="none">
                   <path d="M150 62 L180 48 L210 62 L214 102 L198 122 L162 122 L146 102 Z" />
                   <path d="M160 80 L175 84 M200 80 L185 84" stroke="#00E5FF" strokeWidth="1.5" />
                   <path d="M162 122 L112 138 L94 184 L118 228 L142 210 L146 270 L214 270 L218 210 L242 228 L266 184 L248 138 L198 122" />
                   <path d="M148 136 L180 156 L212 136" stroke="#FF2A2A" strokeWidth="1" />
+                  {/* Upper Hexagonal Motifs */}
+                  <polygon points="74,90 86,83 98,90 98,104 86,111 74,104" strokeOpacity="0.65" />
+                  <polygon points="98,104 110,97 122,104 122,118 110,125 98,118" strokeOpacity="0.45" />
+                  <polygon points="262,90 274,83 286,90 286,104 274,111 262,104" strokeOpacity="0.65" />
+                  <polygon points="238,104 250,97 262,104 262,118 250,125 238,118" strokeOpacity="0.45" />
                 </g>
               )}
 

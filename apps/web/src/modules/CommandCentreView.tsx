@@ -340,16 +340,35 @@ export function CommandCentreView({
               </div>
             ))}
           </div>
+
+          {/* Lower-Left Concentric AETHER Core Dial */}
+          <div className="mt-3 flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-2.5">
+            <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#00E5FF]/60">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#00E5FF] bg-[#081524]">
+                <span className="font-hud text-[8px] font-bold tracking-widest text-[#00E5FF]">AETHER</span>
+              </div>
+            </div>
+            <div className="font-mono-tech text-right text-[10px] text-[#9CC7DB]">
+              <div className="text-[#00E5FF]">POWER NOMINAL · 100%</div>
+              <div>{deviceCount} DEVICES · {connectedServices} LINKS</div>
+              <div>{telemetry?.cpu.core_count ?? "-"} CORES READY</div>
+            </div>
+          </div>
         </SpatialPanel>
       </aside>
 
-      {/* CENTER COMMAND STAGE (Refs 01–07) */}
+      {/* CENTER COMMAND STAGE (Refs 01–07 + Attached Dense HUD Layout) */}
       <section className="flex flex-col items-center justify-between gap-3 xl:col-span-6">
-        {/* Top Program Run Bar + Live Freshness Badge */}
+        {/* Narrow Top Status Strip with Centered Ring Clock */}
         <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded border border-[#00E5FF]/20 bg-[#08101C]/75 px-3 py-1.5">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]" />
-            <span className="font-hud text-[11px] tracking-[0.2em] text-[#00E5FF]">AETHER CORE // LOCAL-FIRST</span>
+            <span className="font-hud text-[11px] tracking-[0.2em] text-[#00E5FF]">AETHER // CORE</span>
+          </div>
+          <div className="flex items-center gap-2 rounded border border-[#00E5FF]/25 bg-[#04070D]/80 px-2.5 py-0.5">
+            <span className="h-3 w-3 rounded-full border-2 border-t-[#00E5FF] border-r-[#00E5FF]/30 border-b-[#00E5FF]/30 border-l-[#00E5FF]/30" />
+            <span className="font-hud text-xs font-bold tracking-widest text-[#EAF7FF]">{timeStr}</span>
+            <span className="font-mono-tech text-[9px] text-[#7DA7BE]">{monthStr} {dayNum}</span>
           </div>
           <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[11px] text-[#8BB6CA]">
             <DataFreshnessBadge
@@ -364,7 +383,7 @@ export function CommandCentreView({
               onClick={onLockNow}
               className="flex items-center gap-1 rounded border border-[#FF2A2A]/50 bg-[#FF2A2A]/15 px-2 py-0.5 text-[10px] text-[#FF8A8A] hover:bg-[#FF2A2A]/25"
             >
-              <Lock className="h-3 w-3" /> LOCK NOW
+              <Lock className="h-3 w-3" /> LOCK
             </button>
           </div>
         </div>
@@ -418,50 +437,31 @@ export function CommandCentreView({
         </HudFrame>
       </section>
 
-      {/* RIGHT PERSPECTIVE WING (Refs 02, 03, 05, 06, 07) */}
+      {/* RIGHT PERSPECTIVE WING (Attached Dense HUD Right Column: Prominent Day Block + Large Upper-Right Radar + Lower Diagnostic Wheel) */}
       <aside className="space-y-3 xl:col-span-3">
         <SpatialPanel
-          title="TEMPORAL TELEMETRY"
-          badge={monthStr}
-          accent="amber"
-          perspective3D={perspective3D && !reducedMotion}
-          side="right"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="font-hud text-4xl font-bold tracking-widest text-[#FFB020]">{timeStr}</div>
-              <div className="font-mono-tech mt-1 text-[11px] text-[#9CC7DB]">
-                {clock.toDateString().toUpperCase()}
-              </div>
-            </div>
-            <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-[#00E5FF]/70 bg-[#04070D]">
-              <span className="font-hud text-xl font-bold text-white">{dayNum}</span>
-              <span className="font-mono-tech text-[9px] text-[#00E5FF]">{monthStr}</span>
-            </div>
-          </div>
-          <div className="font-mono-tech mt-2 flex items-center justify-between border-t border-[#FFB020]/20 pt-2 text-[10px] text-[#FFE0A3]">
-            <span><Globe className="mr-1 inline h-3 w-3" /> CONNECTED SERVICES</span>
-            <span>{connectedServices} ACTIVE</span>
-          </div>
-        </SpatialPanel>
-
-        <SpatialPanel
-          title="SENTINEL // TACTICAL"
+          title="SENTINEL // TACTICAL RADAR"
           badge={sentinel?.state || "SECURE"}
           accent={sentinel?.state === "GRACE_PERIOD" || sentinel?.state === "LOCKED" ? "crimson" : "cyan"}
           perspective3D={perspective3D && !reducedMotion}
           side="right"
+          headerRight={
+            <div className="flex items-center gap-1.5 rounded border border-[#FFB020]/50 bg-[#FF5500]/15 px-2 py-0.5">
+              <span className="font-hud text-lg leading-none font-bold text-[#FFB020]">{dayNum}</span>
+              <span className="font-mono-tech text-[9px] text-[#FFE0A3]">{monthStr}</span>
+            </div>
+          }
         >
           <div className="flex items-center gap-3">
-            <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-[#00E5FF]/50 bg-[#020810]">
-              <div className="absolute inset-3 rounded-full border border-[#00E5FF]/25" />
+            <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full border-2 border-[#00E5FF]/60 bg-[#020810] shadow-[0_0_24px_rgba(0,229,255,0.2)]">
+              <div className="absolute inset-3 rounded-full border border-[#00E5FF]/30" />
               <div className="absolute inset-7 rounded-full border border-[#00E5FF]/25" />
               <div className="absolute inset-x-0 top-1/2 h-px bg-[#00E5FF]/25" />
               <div className="absolute inset-y-0 left-1/2 w-px bg-[#00E5FF]/25" />
               <div
                 className={`absolute inset-0 origin-center ${reducedMotion ? "" : "spin-slow"}`}
                 style={{
-                  background: "conic-gradient(from 0deg, rgba(0,229,255,0.42), transparent 65deg)",
+                  background: "conic-gradient(from 0deg, rgba(0,229,255,0.48), transparent 65deg)",
                 }}
               />
               <span
@@ -478,7 +478,7 @@ export function CommandCentreView({
                   ? `${sentinel.remaining_grace_seconds.toFixed(1)}s REMAINING`
                   : `${sentinel?.grace_seconds ?? 8}s POLICY`}
               </div>
-              <div>DEVICES: {deviceCount} ONLINE</div>
+              <div>HOSTS: {connectedServices} LINKS</div>
               <button
                 type="button"
                 onClick={() => onNavigate("security")}
@@ -486,6 +486,33 @@ export function CommandCentreView({
               >
                 <ShieldAlert className="h-3 w-3" /> OPEN SENTINEL
               </button>
+            </div>
+          </div>
+        </SpatialPanel>
+
+        {/* Lower-Right Segmented Amber/Cyan Diagnostic & Ecosystem Wheel */}
+        <SpatialPanel
+          title="NETWORK & DEVICE WHEEL"
+          badge={`${deviceCount} ONLINE`}
+          accent="amber"
+          perspective3D={perspective3D && !reducedMotion}
+          side="right"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-4 border-t-[#FFB020] border-r-[#00E5FF]/50 border-b-[#1E3647] border-l-[#FF5500]">
+              <div className="flex h-12 w-12 flex-col items-center justify-center rounded-full border border-[#00E5FF]/40 bg-[#04070D]">
+                <span className="font-hud text-xs font-bold text-white">{Math.round(ramPct)}%</span>
+                <span className="font-mono-tech text-[8px] text-[#00E5FF]">RAM</span>
+              </div>
+            </div>
+            <div className="font-mono-tech flex-1 space-y-1 text-[10px] text-[#B7DCEB]">
+              <div className="flex justify-between"><span>DOWNLINK</span><span className="text-[#00FFA3]">{dlKbps.toFixed(1)} KB/s</span></div>
+              <div className="flex justify-between"><span>UPLINK</span><span className="text-[#FFB020]">{ulKbps.toFixed(1)} KB/s</span></div>
+              <div className="flex justify-between"><span>SERVICES</span><span className="text-[#00E5FF]"><Globe className="mr-1 inline h-3 w-3" />{connectedServices} ACTIVE</span></div>
+              <div className="flex gap-1 pt-1">
+                <button type="button" onClick={() => onNavigate("devices")} className="flex-1 rounded border border-[#00E5FF]/30 bg-[#08101C] py-0.5 text-[9px] text-[#00E5FF]">DEVICES</button>
+                <button type="button" onClick={() => onNavigate("integrations")} className="flex-1 rounded border border-[#FFB020]/30 bg-[#08101C] py-0.5 text-[9px] text-[#FFB020]">INTEGRATIONS</button>
+              </div>
             </div>
           </div>
         </SpatialPanel>

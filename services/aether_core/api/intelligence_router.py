@@ -28,6 +28,7 @@ from services.aether_core.db.models import (
 )
 from services.aether_core.security.audit import record_audit_log
 from services.aether_core.security.dependencies import AuthContext, require_unlocked_session
+from services.aether_core.security.rate_limit import rate_limiter
 
 router = APIRouter(prefix="/api/v1", tags=["intelligence"])
 
@@ -136,6 +137,13 @@ async def ai_chat(
     db: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_settings),
 ) -> Dict[str, Any]:
+    allowed, retry_after = rate_limiter.check(f"ai_chat:{ctx.user.id}", limit=30, window_seconds=60)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Assistant rate limit exceeded. Please retry briefly.",
+            headers={"Retry-After": str(retry_after)},
+        )
     cipher = FieldCipher(settings.master_key_b64)
     return await run_orchestrated_chat(
         db,
