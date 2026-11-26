@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Download, Hand, Mic, MicOff, Play, Plus, Sparkles, Square, Trash2, Upload, Volume2 } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import { LazyAudioWaveform3D, LazyGestureLandmarkScene } from "../three";
 import type { CoreVisualState, ModuleId } from "../types/aether";
 
 interface VoiceProps {
@@ -183,13 +185,18 @@ export function VoiceIntelligenceView({ onLockedError, setCoreState, onNavigate,
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 pt-3 pb-24 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-5">
-        <HudFrame title="AETHER VOICE ENGINE" subtitle="Web Audio waveform · NLU permission router" badge={listening ? "LISTENING" : mode.toUpperCase()}>
-          <div className="flex h-24 items-end justify-center gap-1 rounded border border-[#00E5FF]/25 bg-[#02050A] p-3">
+        <HudFrame title="AETHER VOICE ENGINE" subtitle="Web Audio waveform · 3D spectrum · NLU router" badge={listening ? "LISTENING" : mode.toUpperCase()}>
+          <div className="mb-3">
+            <Suspense fallback={<div className="h-[150px]" />}>
+              <LazyAudioWaveform3D bars={bars} isActive={listening} />
+            </Suspense>
+          </div>
+          <div className="flex h-20 items-end justify-center gap-1 rounded border border-[#00E5FF]/25 bg-[#02050A] p-3">
             {bars.map((h, i) => (
               <span
                 key={i}
-                style={{ height: `${h}px` }}
-                className={`w-1.5 rounded-t transition-all duration-75 ${listening ? "bg-[#00FFA3]" : "bg-[#00E5FF]/45"}`}
+                style={{ height: `${listening ? h : 4}px` }}
+                className={`w-1.5 rounded-t transition-all duration-75 ${listening ? "bg-[#00FFA3]" : "bg-[#1F3B4D]"}`}
               />
             ))}
           </div>
@@ -568,6 +575,11 @@ export function GestureIntelligenceView({ onLockedError, onNavigate }: { onLocke
                 className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#00FFA3] shadow-[0_0_12px_#00FFA3]"
               />
             )}
+          </div>
+          <div className="mt-3">
+            <Suspense fallback={<div className="h-[220px]" />}>
+              <LazyGestureLandmarkScene landmarks={lastLandmarks} />
+            </Suspense>
           </div>
           <p className="font-mono-tech mt-2 text-[11px] text-[#8AB6CB]">{trackingNote}</p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">

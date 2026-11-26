@@ -1,7 +1,10 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { Calendar, CheckCircle2, Cpu, ExternalLink, Lightbulb, Mail, Plug, RefreshCw, Send, Thermometer, Wifi } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
+import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import { LazyDeviceVisualization } from "../three";
 
 interface DeviceItem {
   id: string;
@@ -19,6 +22,7 @@ interface DeviceItem {
 }
 
 export function DeviceEcosystemView({ onLockedError }: { onLockedError: (r: string) => void }) {
+  const { actionPhase, actionDetail, setActionLifecycle, qualityTierOverride } = useHudStore();
   const [devices, setDevices] = useState<DeviceItem[]>([]);
   const [commands, setCommands] = useState<Array<{ id: string; command: string; status: string; acknowledged: boolean; result_message: string }>>([]);
   const [haUrl, setHaUrl] = useState("");
@@ -36,18 +40,32 @@ export function DeviceEcosystemView({ onLockedError }: { onLockedError: (r: stri
   useEffect(() => { load().catch(() => {}); }, [load]);
 
   const sendCmd = async (dev: DeviceItem, command: string, params: Record<string, unknown> = {}) => {
+    setActionLifecycle("REQUESTED", `Command '${command}' queued for ${dev.name}`);
     let confirmed = !dev.requires_confirmation;
     if (dev.requires_confirmation) {
+      setActionLifecycle("PERMISSION_REQUIRED", `Awaiting approval for '${command}' on ${dev.name}`);
       confirmed = window.confirm(`Confirm sensitive command '${command}' on ${dev.name}?`);
-      if (!confirmed) return;
+      if (!confirmed) {
+        setActionLifecycle("CANCELLED", "Device command cancelled by operator");
+        return;
+      }
     }
-    const res = await apiRequest<{ status: string; acknowledged: boolean; result_message: string }>(
-      `/api/v1/devices/${dev.id}/command`,
-      { method: "POST", body: JSON.stringify({ command, params, confirmed }) },
-      onLockedError
-    );
-    setStatusMsg(`${dev.name}: ${res.status.toUpperCase()} — ${res.result_message}`);
-    await load();
+    setActionLifecycle("AUTHORIZED", `Dispatching '${command}' via ${dev.adapter_type}`);
+    setActionLifecycle("EXECUTING", `Awaiting device acknowledgement from ${dev.name}`);
+    try {
+      const res = await apiRequest<{ status: string; acknowledged: boolean; result_message: string }>(
+        `/api/v1/devices/${dev.id}/command`,
+        { method: "POST", body: JSON.stringify({ command, params, confirmed }) },
+        onLockedError
+      );
+      setActionLifecycle(res.acknowledged ? "VERIFIED" : "ACKNOWLEDGED", res.result_message);
+      setStatusMsg(`${dev.name}: ${res.status.toUpperCase()} — ${res.result_message}`);
+      await load();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Device command failed";
+      setActionLifecycle("FAILED", msg);
+      setStatusMsg(msg);
+    }
   };
 
   const syncHA = async (e: React.FormEvent) => {
@@ -78,6 +96,15 @@ export function DeviceEcosystemView({ onLockedError }: { onLockedError: (r: stri
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pt-3 pb-24">
+      <HudFrame title="SPATIAL DEVICE MATRIX // 3D" badge={`${devices.filter((d) => d.is_online).length}/${devices.length} ONLINE`}>
+        <Suspense fallback={<div className="h-[190px]" />}>
+          <LazyDeviceVisualization devices={devices} qualityOverride={qualityTierOverride} />
+        </Suspense>
+        <div className="mt-2">
+          <ActionLifecycleBar phase={actionPhase} detail={actionDetail} />
+        </div>
+      </HudFrame>
+
       {statusMsg && (
         <div className="font-mono-tech rounded border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-4 py-2 text-xs text-[#9EEFFF]">
           {statusMsg}
@@ -325,10 +352,21 @@ export function GmailCommandView({ onLockedError }: { onLockedError: (r: string)
 }
 
 export function CalendarCommandView({ onLockedError }: { onLockedError: (r: string) => void }) {
-  const [data, setData] = useState<{ connected: boolean; status_message?: string; events: Array<{ id: string; summary: string; start: string; end: string; location: string }> } | null>(null);
+  const [data, setData] = useState<{
+    connected: boolean;
+    status_message?: string;
+    events: Array<{ id: string; summary: string; start: string; end: string; location: string }>;
+  } | null>(null);
+  const [calView, setCalView] = useState<"agenda" | "week" | "month">("agenda");
   const [summary, setSummary] = useState("");
-  const [startIso, setStartIso] = useState("");
-  const [endIso, setEndIso] = useState("");
+  const [startLocal, setStartLocal] = useState(() => {
+    const d = new Date(Date.now() + 3600_000);
+    return d.toISOString().slice(0, 16);
+  });
+  const [endLocal, setEndLocal] = useState(() => {
+    const d = new Date(Date.now() + 5400_000);
+    return d.toISOString().slice(0, 16);
+  });
   const [status, setStatus] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -336,43 +374,182 @@ export function CalendarCommandView({ onLockedError }: { onLockedError: (r: stri
     setData(res);
   }, [onLockedError]);
 
-  useEffect(() => { load().catch(() => {}); }, [load]);
+  useEffect(() => {
+    load().catch(() => {});
+  }, [load]);
 
   const createEv = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiRequest<{ id: string }>("/api/v1/integrations/calendar/events", {
-        method: "POST",
-        body: JSON.stringify({ summary, start_iso: startIso, end_iso: endIso }),
-      }, onLockedError);
+      const startIso = new Date(startLocal).toISOString();
+      const endIso = new Date(endLocal).toISOString();
+      const res = await apiRequest<{ id: string }>(
+        "/api/v1/integrations/calendar/events",
+        {
+          method: "POST",
+          body: JSON.stringify({ summary, start_iso: startIso, end_iso: endIso }),
+        },
+        onLockedError
+      );
       setStatus(`Created Google Calendar event ${res.id}`);
+      setSummary("");
       await load();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Failed creating event");
     }
   };
 
+  const today = new Date();
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    return d;
+  });
+  const monthDaysCount = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 pt-3 pb-24">
-      <HudFrame title="GOOGLE CALENDAR COMMAND" badge={data?.connected ? "CONNECTED" : "OAUTH REQUIRED"} accent={data?.connected ? "cyan" : "amber"}>
+      <HudFrame
+        title="GOOGLE CALENDAR COMMAND"
+        badge={data?.connected ? "CONNECTED" : "OAUTH REQUIRED"}
+        accent={data?.connected ? "cyan" : "amber"}
+      >
         {!data?.connected ? (
-          <p className="text-xs text-[#FFE0A3]">{data?.status_message || "Authorize Google OAuth in Gmail Command or Digital Integrations to manage live Calendar events."}</p>
+          <p className="text-xs text-[#FFE0A3]">
+            {data?.status_message ||
+              "Authorize Google OAuth in Gmail Command or Digital Integrations to manage live Calendar events."}
+          </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="space-y-2 lg:col-span-7">
-              {data.events.map((ev) => (
-                <div key={ev.id} className="rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-3 text-xs">
-                  <div className="font-semibold text-white"><Calendar className="mr-1.5 inline h-3.5 w-3.5 text-[#00E5FF]" />{ev.summary}</div>
-                  <div className="font-mono-tech mt-1 text-[10px] text-[#8AB6CB]">{ev.start} → {ev.end}</div>
+            <div className="space-y-3 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono-tech text-[10px] text-[#7DA7BE]">
+                  {data.events.length} UPCOMING EVENTS
+                </span>
+                <div className="flex gap-1">
+                  {(["agenda", "week", "month"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setCalView(mode)}
+                      className={`font-mono-tech rounded border px-2 py-0.5 text-[10px] uppercase ${
+                        calView === mode
+                          ? "border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]"
+                          : "border-[#00E5FF]/25 text-[#8DA6B8]"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              {calView === "agenda" && (
+                <div className="space-y-2">
+                  {data.events.length === 0 ? (
+                    <p className="font-mono-tech text-xs text-[#6E92A6]">No upcoming calendar events found.</p>
+                  ) : (
+                    data.events.map((ev) => (
+                      <div key={ev.id} className="rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-3 text-xs">
+                        <div className="font-semibold text-white">
+                          <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-[#00E5FF]" />
+                          {ev.summary}
+                        </div>
+                        <div className="font-mono-tech mt-1 text-[10px] text-[#8AB6CB]">
+                          {new Date(ev.start).toLocaleString()} → {new Date(ev.end).toLocaleTimeString()}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {calView === "week" && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-7">
+                  {weekDays.map((d) => {
+                    const key = d.toISOString().slice(0, 10);
+                    const dayEvs = data.events.filter((ev) => ev.start.startsWith(key));
+                    return (
+                      <div key={key} className="min-h-24 rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-2">
+                        <div className="font-mono-tech text-[10px] text-[#00E5FF]">
+                          {d.toLocaleDateString([], { weekday: "short", day: "numeric" })}
+                        </div>
+                        <div className="mt-1 space-y-1">
+                          {dayEvs.map((ev) => (
+                            <div key={ev.id} className="truncate rounded bg-[#00E5FF]/15 px-1 py-0.5 text-[9px] text-white">
+                              {ev.summary}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {calView === "month" && (
+                <div className="grid grid-cols-7 gap-1">
+                  {Array.from({ length: monthDaysCount }, (_, idx) => {
+                    const day = idx + 1;
+                    const isoPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                    const count = data.events.filter((ev) => ev.start.startsWith(isoPrefix)).length;
+                    return (
+                      <div
+                        key={day}
+                        className={`flex h-12 flex-col justify-between rounded border p-1 ${
+                          day === today.getDate()
+                            ? "border-[#00E5FF] bg-[#00E5FF]/15"
+                            : "border-[#00E5FF]/15 bg-[#04070D]/80"
+                        }`}
+                      >
+                        <span className="font-mono-tech text-[9px] text-[#9CC7DB]">{day}</span>
+                        {count > 0 && (
+                          <span className="font-mono-tech self-end rounded bg-[#FFB020]/25 px-1 text-[8px] text-[#FFB020]">
+                            {count}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <form onSubmit={createEv} className="space-y-2 lg:col-span-5">
+
+            <form onSubmit={createEv} className="space-y-2.5 lg:col-span-5">
               <h4 className="font-hud text-xs text-[#00E5FF]">SCHEDULE EVENT</h4>
-              <input required value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Meeting title" className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white" />
-              <input required value={startIso} onChange={(e) => setStartIso(e.target.value)} placeholder="Start ISO (e.g. 2026-11-27T10:00:00+05:30)" className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white" />
-              <input required value={endIso} onChange={(e) => setEndIso(e.target.value)} placeholder="End ISO (e.g. 2026-11-27T10:45:00+05:30)" className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white" />
-              <button type="submit" className="font-hud w-full rounded border border-[#00E5FF]/60 bg-[#00E5FF]/20 py-2 text-xs text-[#00E5FF]">CREATE EVENT</button>
+              <div>
+                <label className="font-mono-tech mb-1 block text-[10px] text-[#7DA7BE]">TITLE</label>
+                <input
+                  required
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Architecture Review"
+                  className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="font-mono-tech mb-1 block text-[10px] text-[#7DA7BE]">START DATE & TIME</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={startLocal}
+                  onChange={(e) => setStartLocal(e.target.value)}
+                  className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="font-mono-tech mb-1 block text-[10px] text-[#7DA7BE]">END DATE & TIME</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={endLocal}
+                  onChange={(e) => setEndLocal(e.target.value)}
+                  className="font-mono-tech w-full rounded border border-[#00E5FF]/30 bg-[#04070D] px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <button type="submit" className="font-hud w-full rounded border border-[#00E5FF]/60 bg-[#00E5FF]/20 py-2 text-xs text-[#00E5FF]">
+                CREATE EVENT
+              </button>
               {status && <p className="text-xs text-[#00FFA3]">{status}</p>}
             </form>
           </div>

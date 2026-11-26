@@ -1,7 +1,10 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { Bot, Brain, CheckCircle2, Cpu, Key, Plus, Search, Send, Trash2, XCircle } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
+import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import { LazyNeuralNetworkScene } from "../three";
 import type { CoreVisualState } from "../types/aether";
 
 interface ModuleSharedProps {
@@ -24,6 +27,7 @@ export function AiAssistantView({ onLockedError, setCoreState }: ModuleSharedPro
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { assistantPhase, actionPhase, actionDetail, setAssistantPhase, setActionLifecycle } = useHudStore();
 
   const loadBase = useCallback(async () => {
     try {
@@ -56,7 +60,11 @@ export function AiAssistantView({ onLockedError, setCoreState }: ModuleSharedPro
     setSending(true);
     setError(null);
     setCoreState?.("PROCESSING");
+    setAssistantPhase("UNDERSTANDING");
+    setActionLifecycle("REQUESTED", "Analyzing directive and selecting model route");
     try {
+      setAssistantPhase("EXECUTING");
+      setActionLifecycle("AUTHORIZED", "Dispatching request to orchestrator");
       const res = await apiRequest<{
         conversation_id: string;
         content: string;
@@ -82,13 +90,22 @@ export function AiAssistantView({ onLockedError, setCoreState }: ModuleSharedPro
         },
         onLockedError
       );
+      setAssistantPhase("VERIFYING");
+      setActionLifecycle(
+        res.requires_approval ? "PERMISSION_REQUIRED" : "VERIFIED",
+        `Completed via ${res.provider}/${res.model} in ${res.latency_ms}ms`
+      );
       setPrompt("");
       setActiveConvId(res.conversation_id);
       await loadMessages(res.conversation_id);
       await loadBase();
+      setAssistantPhase("IDLE");
       setCoreState?.("IDLE");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chat failed");
+      const msg = err instanceof Error ? err.message : "Chat failed";
+      setError(msg);
+      setAssistantPhase("FAILED");
+      setActionLifecycle("FAILED", msg);
       setCoreState?.("WARNING");
     } finally {
       setSending(false);
@@ -96,7 +113,9 @@ export function AiAssistantView({ onLockedError, setCoreState }: ModuleSharedPro
   };
 
   const approveTask = async (taskId: string, approved: boolean) => {
+    setActionLifecycle("EXECUTING", approved ? "Executing approved tool step" : "Cancelling action");
     await apiRequest(`/api/v1/ai/approvals/${taskId}`, { method: "POST", body: JSON.stringify({ approved }) }, onLockedError);
+    setActionLifecycle(approved ? "VERIFIED" : "CANCELLED", approved ? "Approved execution finished" : "Rejected by operator");
     if (activeConvId) await loadMessages(activeConvId);
   };
 
@@ -216,12 +235,21 @@ export function AiAssistantView({ onLockedError, setCoreState }: ModuleSharedPro
 
           {error && <p className="mb-2 text-xs text-[#FF8080]">{error}</p>}
 
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-tech rounded border border-[#00E5FF]/35 bg-[#04070D] px-2 py-0.5 text-[10px] text-[#00E5FF]">
+              STATE: {assistantPhase}
+            </span>
+          </div>
+          <div className="mb-2">
+            <ActionLifecycleBar phase={actionPhase} detail={actionDetail} />
+          </div>
+
           <form onSubmit={sendChat} className="flex gap-2">
             <input
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Send directive to AETHER..."
-              className="font-mono-tech flex-1 rounded border border-[#00E5FF]/35 bg-[#04070D] px-3 py-2 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
+              className="font-mono-tech min-w-0 flex-1 rounded border border-[#00E5FF]/35 bg-[#04070D] px-3 py-2 text-xs text-white focus:border-[#00E5FF] focus:outline-none"
             />
             <button
               type="submit"
@@ -277,6 +305,12 @@ export function AiModelControlView({ onLockedError }: ModuleSharedProps) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pt-3 pb-24">
+      <HudFrame title="NEURAL PROVIDER TOPOLOGY // 3D" badge={`${providers.length} PROVIDERS`}>
+        <Suspense fallback={<div className="h-[190px]" />}>
+          <LazyNeuralNetworkScene providers={providers} activeAgent={routing.preferred_model} />
+        </Suspense>
+      </HudFrame>
+
       <HudFrame title="AI MODEL CONTROL & PROVIDER ENCRYPTION" subtitle="API keys are AES-256-GCM encrypted server-side and never exposed to client code">
         {status && <p className="font-mono-tech mb-3 text-xs text-[#00FFA3]">{status}</p>}
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-3">

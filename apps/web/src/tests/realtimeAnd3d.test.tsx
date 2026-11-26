@@ -1,0 +1,199 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseModuleFromHash } from "../app/router";
+import { AetherCore } from "../components/AetherCore";
+import { SidebarNav } from "../components/SidebarNav";
+import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
+import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
+import { RealtimeConnectionManager } from "../services/realtime/connectionManager";
+import { resolveQualityTier, type GraphicsCapabilities } from "../three/gpuDetect";
+import { parseIncomingWsMessage } from "../types/events";
+
+describe("Realtime Event Contract & Connection Manager", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("normalizes legacy backend frames and typed envelopes", () => {
+    const legacy = parseIncomingWsMessage(
+      JSON.stringify({ type: "telemetry_tick", payload: { telemetry: { cpu: { percent: 18 } } } })
+    );
+    expect(legacy[0].event).toBe("system.telemetry.updated");
+
+    const sec = parseIncomingWsMessage(
+      JSON.stringify({ type: "security_tick", payload: { sentinel: { state: "SECURE" } } })
+    );
+    expect(sec[0].event).toBe("security.presence.updated");
+
+    const grace = parseIncomingWsMessage(
+      JSON.stringify({
+        type: "telemetry_tick",
+        payload: { sentinel: { state: "GRACE_PERIOD", remaining_grace_seconds: 6.5 } },
+      })
+    );
+    expect(grace[0].event).toBe("security.lock.grace_started");
+
+    const canonical = parseIncomingWsMessage(
+      JSON.stringify({
+        event_id: "ev-123",
+        event: "device.command.acknowledged",
+        timestamp: 1700000000000,
+        source: "devices",
+        payload: { device: "desk-lamp" },
+      })
+    );
+    expect(canonical[0].event_id).toBe("ev-123");
+    expect(canonical[0].event).toBe("device.command.acknowledged");
+  });
+
+  it("deduplicates repeated event_ids and triggers onResync on reconnect", () => {
+    vi.useFakeTimers();
+    const instances: Array<{
+      onopen: (() => void) | null;
+      onmessage: ((ev: { data: string }) => void) | null;
+      onclose: (() => void) | null;
+      onerror: (() => void) | null;
+      readyState: number;
+      send: ReturnType<typeof vi.fn>;
+      close: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    class MockWebSocket {
+      static OPEN = 1;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readyState = 1;
+      send = vi.fn();
+      close = vi.fn();
+      constructor(public url: string) {
+        instances.push(this);
+      }
+    }
+
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    const mgr = new RealtimeConnectionManager();
+    const received: string[] = [];
+    const resynced = vi.fn();
+
+    mgr.subscribe("assistant.tool.started", (env) => received.push(env.event_id));
+    mgr.onResync(resynced);
+    mgr.connect("tok-abc", "stream");
+
+    expect(instances).toHaveLength(1);
+    instances[0].onopen?.();
+
+    const frame = JSON.stringify({
+      event_id: "dup-1",
+      event: "assistant.tool.started",
+      timestamp: Date.now(),
+      payload: {},
+    });
+    instances[0].onmessage?.({ data: frame });
+    instances[0].onmessage?.({ data: frame });
+    expect(received).toEqual(["dup-1"]);
+
+    // Simulate drop -> exponential backoff 1000ms -> reconnect -> resync callback
+    instances[0].onclose?.();
+    vi.advanceTimersByTime(1100);
+    expect(instances).toHaveLength(2);
+    instances[1].onopen?.();
+    expect(resynced).toHaveBeenCalledTimes(1);
+
+    mgr.disconnect();
+  });
+});
+
+describe("Status Indicators, Routing, and GPU Fallback", () => {
+  it("renders ActionLifecycleBar across VERIFIED and PERMISSION_REQUIRED states", () => {
+    const { rerender } = render(<ActionLifecycleBar phase="EXECUTING" detail="Toggle plug" />);
+    expect(screen.getByText("EXECUTING")).toBeTruthy();
+    expect(screen.getByText("Toggle plug")).toBeTruthy();
+
+    rerender(<ActionLifecycleBar phase="PERMISSION_REQUIRED" detail="Approve external action" />);
+    expect(screen.getByText("PERMISSION_REQUIRED")).toBeTruthy();
+  });
+
+  it("renders DataFreshnessBadge reconnecting state cleanly", () => {
+    render(<DataFreshnessBadge source="TELEMETRY" lastUpdatedAt={null} connectionStatus="reconnecting" />);
+    expect(screen.getByText(/RECONNECTING \(CACHED\)/)).toBeTruthy();
+  });
+
+  it("enforces FALLBACK 3D quality tier when WebGL is absent", () => {
+    const noGpuCaps: GraphicsCapabilities = {
+      webgl2: false,
+      webgl1: false,
+      webgpu: false,
+      rendererName: "Unavailable",
+      deviceMemoryGb: 2,
+      isMobileViewport: false,
+      reducedMotion: false,
+    };
+    expect(resolveQualityTier(noGpuCaps, "HIGH", false)).toBe("FALLBACK");
+
+    const goodGpuCaps: GraphicsCapabilities = {
+      ...noGpuCaps,
+      webgl2: true,
+      deviceMemoryGb: 16,
+      rendererName: "Test WebGL2 GPU",
+    };
+    expect(resolveQualityTier(goodGpuCaps, "AUTO", false)).toBe("BALANCED");
+    expect(resolveQualityTier(goodGpuCaps, "HIGH", false)).toBe("HIGH");
+    expect(resolveQualityTier(goodGpuCaps, "AUTO", true)).toBe("FALLBACK");
+  });
+
+  it("parses valid hash routes and navigates cleanly in SidebarNav", () => {
+    expect(parseModuleFromHash("#/gestures")).toBe("gestures");
+    expect(parseModuleFromHash("#/nonexistent-view")).toBe("command-centre");
+
+    const onSelect = vi.fn();
+    render(
+      <SidebarNav
+        activeModule="voice"
+        collapsed={false}
+        mobileOpen={false}
+        onSelect={onSelect}
+        onToggleCollapsed={() => {}}
+        onCloseMobile={() => {}}
+      />
+    );
+    const voiceBtn = screen.getByTitle("Voice Intelligence");
+    expect(voiceBtn.getAttribute("aria-current")).toBe("page");
+    act(() => {
+      fireEvent.click(screen.getByTitle("Calendar Command"));
+    });
+    expect(onSelect).toHaveBeenCalledWith("calendar");
+  });
+
+  it("shows honest AUDIO IDLE bar when idle and MIC ACTIVE when listening", () => {
+    const { rerender } = render(
+      <AetherCore
+        coreState="IDLE"
+        activeModel="aether-offline-v1"
+        taskTitle="Standby"
+        deviceCount={2}
+        cpuPercent={10}
+        audioLevel={0}
+        sentinelState="SECURE"
+        reducedMotion={true}
+      />
+    );
+    expect(screen.getByText("AUDIO IDLE")).toBeTruthy();
+
+    rerender(
+      <AetherCore
+        coreState="LISTENING"
+        activeModel="aether-offline-v1"
+        taskTitle="Listening"
+        deviceCount={2}
+        cpuPercent={10}
+        audioLevel={0.6}
+        sentinelState="SECURE"
+        reducedMotion={true}
+      />
+    );
+    expect(screen.getByText("MIC ACTIVE")).toBeTruthy();
+  });
+});

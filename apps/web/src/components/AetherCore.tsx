@@ -1,4 +1,8 @@
+import { Suspense, useState } from "react";
 import { motion } from "framer-motion";
+import { Box, Eye } from "lucide-react";
+import type { QualityTier } from "../styles/tokens";
+import { LazyAetherCoreScene } from "../three";
 import type { CoreVisualState, ModuleId } from "../types/aether";
 
 interface AetherCoreProps {
@@ -10,6 +14,8 @@ interface AetherCoreProps {
   audioLevel: number;
   sentinelState: string;
   reducedMotion?: boolean;
+  performanceMode?: boolean;
+  qualityOverride?: QualityTier | "AUTO";
   showWireframeBust?: boolean;
   onNavigate?: (mod: ModuleId) => void;
   onToggleListening?: () => void;
@@ -26,18 +32,18 @@ const STATE_COLOR: Record<CoreVisualState, { primary: string; glow: string; labe
   LOCKED: { primary: "#FF2A2A", glow: "rgba(255,42,42,0.65)", label: "SYSTEM LOCKED" },
 };
 
-const CALLOUT_LEFT: Array<{ label: string; module: ModuleId; y: number }> = [
-  { label: "VOICE ENGINE", module: "voice", y: 66 },
-  { label: "MOTION STUDIO", module: "gestures", y: 122 },
-  { label: "MEMORY VAULT", module: "memory", y: 178 },
-  { label: "FILE INTEL", module: "files", y: 234 },
+const CALLOUT_LEFT: Array<{ label: string; module: ModuleId }> = [
+  { label: "VOICE ENGINE", module: "voice" },
+  { label: "MOTION STUDIO", module: "gestures" },
+  { label: "MEMORY VAULT", module: "memory" },
+  { label: "FILE INTEL", module: "files" },
 ];
 
-const CALLOUT_RIGHT: Array<{ label: string; module: ModuleId; y: number }> = [
-  { label: "GMAIL CMD", module: "gmail", y: 66 },
-  { label: "CALENDAR", module: "calendar", y: 122 },
-  { label: "DEVICES", module: "devices", y: 178 },
-  { label: "SENTINEL", module: "security", y: 234 },
+const CALLOUT_RIGHT: Array<{ label: string; module: ModuleId }> = [
+  { label: "GMAIL CMD", module: "gmail" },
+  { label: "CALENDAR", module: "calendar" },
+  { label: "DEVICES", module: "devices" },
+  { label: "SENTINEL", module: "security" },
 ];
 
 export function AetherCore({
@@ -49,35 +55,67 @@ export function AetherCore({
   audioLevel,
   sentinelState,
   reducedMotion = false,
+  performanceMode = false,
+  qualityOverride = "AUTO",
   showWireframeBust = true,
   onNavigate,
   onToggleListening,
 }: AetherCoreProps) {
+  const [reactorMode, setReactorMode] = useState<"3d" | "schematic">("3d");
+  const [wireframeOverlay, setWireframeOverlay] = useState(showWireframeBust);
   const palette = STATE_COLOR[coreState];
   const tickCount = 60;
   const eqCount = 44;
+  const isAudioActive = coreState === "LISTENING" || coreState === "RESPONDING" || audioLevel > 0.01;
 
   return (
-    <div className="relative flex flex-col items-center justify-center select-none">
-      {/* Top horizontal spectrum bar (Image 2 motif) */}
-      <div className="mb-2 flex h-7 items-end gap-1 opacity-85">
-        {Array.from({ length: 28 }).map((_, i) => {
-          const dist = Math.abs(i - 13.5) / 14;
-          const wave = Math.sin(i * 0.65 + audioLevel * 8) * 0.5 + 0.5;
-          const h = Math.max(4, Math.round((1 - dist * 0.65) * (6 + wave * 18 + audioLevel * 14)));
-          return (
-            <span
-              key={i}
-              style={{ height: `${h}px`, backgroundColor: i % 5 === 0 ? "#FFB020" : palette.primary }}
-              className="w-1 rounded-t-xs transition-all duration-150"
-            />
-          );
-        })}
+    <div className="relative flex w-full flex-col items-center justify-center select-none">
+      {/* Core Mode Switcher + Honest Audio Activity Meter (Ref 02 + Ref 04 schematic toggle) */}
+      <div className="mb-2 flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2">
+        <div className="flex items-end gap-1 opacity-85" aria-label={isAudioActive ? "Audio spectrum active" : "Audio idle"}>
+          {Array.from({ length: 24 }).map((_, i) => {
+            const dist = Math.abs(i - 11.5) / 12;
+            const wave = isAudioActive ? Math.sin(i * 0.65 + audioLevel * 10) * 0.5 + 0.5 : 0;
+            const h = isAudioActive
+              ? Math.max(4, Math.round((1 - dist * 0.6) * (6 + wave * 16 + audioLevel * 16)))
+              : 3;
+            return (
+              <span
+                key={i}
+                style={{
+                  height: `${h}px`,
+                  backgroundColor: isAudioActive ? (i % 5 === 0 ? "#FFB020" : palette.primary) : "#1F3B4D",
+                }}
+                className="w-1 rounded-t-xs transition-all duration-150"
+              />
+            );
+          })}
+          <span className="font-mono-tech ml-2 text-[9px] text-[#6D93A8]">
+            {isAudioActive ? "MIC ACTIVE" : "AUDIO IDLE"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setReactorMode((m) => (m === "3d" ? "schematic" : "3d"))}
+            className="font-mono-tech inline-flex items-center gap-1 rounded border border-[#00E5FF]/35 bg-[#08101C] px-2 py-0.5 text-[10px] text-[#00E5FF] hover:border-[#00E5FF]"
+          >
+            <Box className="h-3 w-3" /> {reactorMode === "3d" ? "3D REACTOR" : "2D SCHEMATIC"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setWireframeOverlay((v) => !v)}
+            className="font-mono-tech inline-flex items-center gap-1 rounded border border-[#00E5FF]/25 bg-[#04070D] px-2 py-0.5 text-[10px] text-[#8DA6B8] hover:text-[#00E5FF]"
+          >
+            <Eye className="h-3 w-3" /> {wireframeOverlay ? "CHASSIS ON" : "CHASSIS OFF"}
+          </button>
+        </div>
       </div>
 
       {/* Main radial core + callout circuit stage */}
-      <div className="relative flex w-full max-w-[660px] items-center justify-center">
-        {/* Left Circuit Callout Leader Nodes (Image 6 motif) */}
+      <div className="relative flex w-full max-w-[680px] items-center justify-center">
+        {/* Left Circuit Callout Leader Nodes (Ref 06 motif) */}
         <div className="hidden w-36 flex-col gap-3 pr-2 sm:flex">
           {CALLOUT_LEFT.map((c) => (
             <button
@@ -95,167 +133,182 @@ export function AetherCore({
           ))}
         </div>
 
-        {/* Center Multi-Ring SVG Reactor */}
-        <motion.button
-          type="button"
-          onClick={onToggleListening}
-          aria-label="AETHER Core — click to toggle voice command capture"
-          animate={
-            reducedMotion
-              ? undefined
-              : {
-                  scale: coreState === "LISTENING" ? [1, 1.025, 1] : coreState === "PROCESSING" ? [1, 1.015, 1] : 1,
-                }
-          }
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          className="relative flex h-[286px] w-[286px] cursor-pointer items-center justify-center focus:outline-none sm:h-[324px] sm:w-[324px]"
-        >
-          {/* Ambient radial aura */}
-          <div
-            className="pointer-events-none absolute inset-4 rounded-full blur-2xl transition-colors duration-500"
-            style={{ background: `radial-gradient(circle, ${palette.glow} 0%, transparent 72%)` }}
-          />
-
-          <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible">
-            {/* Holographic suit / schematic wireframe silhouette behind core (Images 2, 4, 7) */}
-            {showWireframeBust && (
-              <g opacity="0.24" stroke={palette.primary} strokeWidth="0.9" fill="none">
-                <path d="M150 62 L180 48 L210 62 L214 102 L198 122 L162 122 L146 102 Z" />
-                <path d="M160 80 L175 84 M200 80 L185 84" stroke="#00E5FF" strokeWidth="1.5" />
-                <path d="M162 122 L112 138 L94 184 L118 228 L142 210 L146 270 L214 270 L218 210 L242 228 L266 184 L248 138 L198 122" />
-                <path d="M148 136 L180 156 L212 136" stroke="#FF2A2A" strokeWidth="1" />
-              </g>
-            )}
-
-            {/* Outer degree tick ring (Images 5 & 7) */}
-            <g className="origin-center spin-slow">
-              <circle
-                cx="180"
-                cy="180"
-                r="168"
-                fill="none"
-                stroke={palette.primary}
-                strokeOpacity="0.22"
-                strokeWidth="1"
-                strokeDasharray="6 6"
-              />
-              {Array.from({ length: tickCount }).map((_, idx) => {
-                const angle = (idx * 360) / tickCount;
-                const major = idx % 5 === 0;
-                const r1 = major ? 156 : 161;
-                const r2 = 168;
-                const rad = (angle * Math.PI) / 180;
-                return (
-                  <line
-                    key={idx}
-                    x1={180 + Math.cos(rad) * r1}
-                    y1={180 + Math.sin(rad) * r1}
-                    x2={180 + Math.cos(rad) * r2}
-                    y2={180 + Math.sin(rad) * r2}
-                    stroke={major ? "#FFB020" : palette.primary}
-                    strokeOpacity={major ? 0.8 : 0.38}
-                    strokeWidth={major ? 1.8 : 1}
-                  />
-                );
-              })}
-            </g>
-
-            {/* Counter-rotating segmented telemetry arc ring (Image 5) */}
-            <g className="origin-center spin-rev">
-              <circle
-                cx="180"
-                cy="180"
-                r="138"
-                fill="none"
-                stroke={palette.primary}
-                strokeWidth="5"
-                strokeOpacity="0.48"
-                strokeDasharray="46 18 18 14 70 22"
-              />
-              <circle
-                cx="180"
-                cy="180"
-                r="128"
-                fill="none"
-                stroke="#FF5500"
-                strokeWidth="2"
-                strokeOpacity="0.5"
-                strokeDasharray="28 52 12 38"
-              />
-            </g>
-
-            {/* Radial audio/activity equalizer bars (Images 2 & 7) */}
-            <g>
-              {Array.from({ length: eqCount }).map((_, i) => {
-                const angle = (i * 360) / eqCount;
-                const rad = (angle * Math.PI) / 180;
-                const amp =
-                  coreState === "LISTENING" || coreState === "RESPONDING"
-                    ? 8 + Math.abs(Math.sin(i * 0.9 + audioLevel * 12)) * (14 + audioLevel * 18)
-                    : 5 + (cpuPercent / 100) * 10 * (0.4 + 0.6 * Math.abs(Math.sin(i * 0.7)));
-                const rIn = 104;
-                const rOut = rIn + amp;
-                return (
-                  <line
-                    key={i}
-                    x1={180 + Math.cos(rad) * rIn}
-                    y1={180 + Math.sin(rad) * rIn}
-                    x2={180 + Math.cos(rad) * rOut}
-                    y2={180 + Math.sin(rad) * rOut}
-                    stroke={i % 4 === 0 ? "#FFB020" : palette.primary}
-                    strokeWidth="2.1"
-                    strokeOpacity="0.82"
-                  />
-                );
-              })}
-            </g>
-
-            {/* Octagonal reticle + Arc Reactor Triangle (Image 3) */}
-            <polygon
-              points="180,90 244,116 270,180 244,244 180,270 116,244 90,180 116,116"
-              fill="rgba(4,7,13,0.72)"
-              stroke={palette.primary}
-              strokeOpacity="0.45"
-              strokeWidth="1.2"
-            />
-            <circle
-              cx="180"
-              cy="180"
-              r="72"
-              fill="rgba(0, 229, 255, 0.04)"
-              stroke={palette.primary}
-              strokeWidth="1.8"
-            />
-            <polygon
-              points="180,120 232,212 128,212"
-              fill="none"
-              stroke={palette.primary}
-              strokeOpacity="0.6"
-              strokeWidth="1.8"
-            />
-          </svg>
-
-          {/* Core Telemetry Hub Text */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
-            <span
-              className="font-mono-tech text-[9px] font-semibold tracking-[0.22em]"
-              style={{ color: palette.primary }}
+        {/* Center Reactor: Real-time Three.js R3F Shader Core or Schematic SVG Blueprint */}
+        {reactorMode === "3d" && !reducedMotion ? (
+          <div className="relative w-[300px] sm:w-[340px]">
+            <Suspense
+              fallback={
+                <div className="font-mono-tech flex h-[280px] items-center justify-center text-[11px] text-[#00E5FF]">
+                  MOUNTING 3D REACTOR...
+                </div>
+              }
             >
-              {palette.label}
-            </span>
-            <span className="font-hud mt-1 text-2xl font-bold tracking-wider text-white">
-              {Math.round(cpuPercent)}%
-            </span>
-            <span className="font-mono-tech mt-0.5 max-w-[130px] truncate text-[10px] text-[#9ED6EC]">
-              {activeModel}
-            </span>
-            <span className="font-mono-tech mt-1 rounded border border-[#00E5FF]/30 bg-[#04070D]/80 px-2 py-0.5 text-[9px] text-[#7DA7BE]">
-              {deviceCount} DEV · {sentinelState}
-            </span>
-          </div>
-        </motion.button>
+              <LazyAetherCoreScene
+                coreState={coreState}
+                cpuPercent={cpuPercent}
+                audioLevel={isAudioActive ? audioLevel : 0}
+                qualityOverride={qualityOverride}
+                performanceMode={performanceMode}
+                activeModel={activeModel}
+                deviceCount={deviceCount}
+                sentinelState={sentinelState}
+              />
+            </Suspense>
 
-        {/* Right Circuit Callout Leader Nodes (Image 6 motif) */}
+            {/* Accessible interactive HUD overlay inside 3D core stage */}
+            <button
+              type="button"
+              onClick={onToggleListening}
+              aria-label="AETHER Core — click to toggle voice command capture"
+              className="font-mono-tech mt-1.5 flex w-full items-center justify-between rounded border border-[#00E5FF]/30 bg-[#04070D]/90 px-3 py-1.5 text-[10px] text-[#B7EEFF] hover:border-[#00E5FF]"
+            >
+              <span style={{ color: palette.primary }}>{palette.label}</span>
+              <span className="font-hud text-xs font-bold text-white">CPU {Math.round(cpuPercent)}%</span>
+              <span className="truncate max-w-[115px] text-[#8DA6B8]">{activeModel}</span>
+            </button>
+          </div>
+        ) : (
+          <motion.button
+            type="button"
+            onClick={onToggleListening}
+            aria-label="AETHER Core — click to toggle voice command capture"
+            animate={
+              reducedMotion
+                ? undefined
+                : {
+                    scale: coreState === "LISTENING" ? [1, 1.025, 1] : coreState === "PROCESSING" ? [1, 1.015, 1] : 1,
+                  }
+            }
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+            className="relative flex h-[280px] w-[280px] cursor-pointer items-center justify-center focus:outline-none sm:h-[316px] sm:w-[316px]"
+          >
+            <div
+              className="pointer-events-none absolute inset-4 rounded-full blur-2xl transition-colors duration-500"
+              style={{ background: `radial-gradient(circle, ${palette.glow} 0%, transparent 72%)` }}
+            />
+
+            <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible">
+              {/* Schematic Wireframe Chassis (Ref 02 & Ref 04 motif) */}
+              {wireframeOverlay && (
+                <g opacity="0.26" stroke={palette.primary} strokeWidth="0.9" fill="none">
+                  <path d="M150 62 L180 48 L210 62 L214 102 L198 122 L162 122 L146 102 Z" />
+                  <path d="M160 80 L175 84 M200 80 L185 84" stroke="#00E5FF" strokeWidth="1.5" />
+                  <path d="M162 122 L112 138 L94 184 L118 228 L142 210 L146 270 L214 270 L218 210 L242 228 L266 184 L248 138 L198 122" />
+                  <path d="M148 136 L180 156 L212 136" stroke="#FF2A2A" strokeWidth="1" />
+                </g>
+              )}
+
+              {/* Outer precision dial ring (Ref 05 & Ref 07) */}
+              <g className={reducedMotion ? "origin-center" : "origin-center spin-slow"}>
+                <circle
+                  cx="180"
+                  cy="180"
+                  r="168"
+                  fill="none"
+                  stroke={palette.primary}
+                  strokeOpacity="0.22"
+                  strokeWidth="1"
+                  strokeDasharray="6 6"
+                />
+                {Array.from({ length: tickCount }).map((_, idx) => {
+                  const angle = (idx * 360) / tickCount;
+                  const major = idx % 5 === 0;
+                  const r1 = major ? 156 : 161;
+                  const r2 = 168;
+                  const rad = (angle * Math.PI) / 180;
+                  return (
+                    <line
+                      key={idx}
+                      x1={180 + Math.cos(rad) * r1}
+                      y1={180 + Math.sin(rad) * r1}
+                      x2={180 + Math.cos(rad) * r2}
+                      y2={180 + Math.sin(rad) * r2}
+                      stroke={major ? "#FFB020" : palette.primary}
+                      strokeOpacity={major ? 0.8 : 0.38}
+                      strokeWidth={major ? 1.8 : 1}
+                    />
+                  );
+                })}
+              </g>
+
+              <g className={reducedMotion ? "origin-center" : "origin-center spin-rev"}>
+                <circle
+                  cx="180"
+                  cy="180"
+                  r="138"
+                  fill="none"
+                  stroke={palette.primary}
+                  strokeWidth="5"
+                  strokeOpacity="0.48"
+                  strokeDasharray="46 18 18 14 70 22"
+                />
+                <circle
+                  cx="180"
+                  cy="180"
+                  r="128"
+                  fill="none"
+                  stroke="#FF5500"
+                  strokeWidth="2"
+                  strokeOpacity="0.5"
+                  strokeDasharray="28 52 12 38"
+                />
+              </g>
+
+              {/* Radial CPU / Audio Equalizer Ring (honest: calm when idle) */}
+              <g>
+                {Array.from({ length: eqCount }).map((_, i) => {
+                  const angle = (i * 360) / eqCount;
+                  const rad = (angle * Math.PI) / 180;
+                  const amp = isAudioActive
+                    ? 8 + Math.abs(Math.sin(i * 0.9 + audioLevel * 12)) * (14 + audioLevel * 18)
+                    : 4 + (cpuPercent / 100) * 12;
+                  const rIn = 104;
+                  const rOut = rIn + amp;
+                  return (
+                    <line
+                      key={i}
+                      x1={180 + Math.cos(rad) * rIn}
+                      y1={180 + Math.sin(rad) * rIn}
+                      x2={180 + Math.cos(rad) * rOut}
+                      y2={180 + Math.sin(rad) * rOut}
+                      stroke={i % 4 === 0 ? "#FFB020" : palette.primary}
+                      strokeWidth="2.1"
+                      strokeOpacity="0.82"
+                    />
+                  );
+                })}
+              </g>
+
+              {/* Octagonal reticle + Arc Reactor Triangle (Ref 03) */}
+              <polygon
+                points="180,90 244,116 270,180 244,244 180,270 116,244 90,180 116,116"
+                fill="rgba(4,7,13,0.72)"
+                stroke={palette.primary}
+                strokeOpacity="0.45"
+                strokeWidth="1.2"
+              />
+              <circle cx="180" cy="180" r="72" fill="rgba(0, 229, 255, 0.04)" stroke={palette.primary} strokeWidth="1.8" />
+              <polygon points="180,120 232,212 128,212" fill="none" stroke={palette.primary} strokeOpacity="0.6" strokeWidth="1.8" />
+            </svg>
+
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
+              <span className="font-mono-tech text-[9px] font-semibold tracking-[0.22em]" style={{ color: palette.primary }}>
+                {palette.label}
+              </span>
+              <span className="font-hud mt-1 text-2xl font-bold tracking-wider text-white">
+                {Math.round(cpuPercent)}%
+              </span>
+              <span className="font-mono-tech mt-0.5 max-w-[130px] truncate text-[10px] text-[#9ED6EC]">
+                {activeModel}
+              </span>
+              <span className="font-mono-tech mt-1 rounded border border-[#00E5FF]/30 bg-[#04070D]/80 px-2 py-0.5 text-[9px] text-[#7DA7BE]">
+                {deviceCount} DEV · {sentinelState}
+              </span>
+            </div>
+          </motion.button>
+        )}
+
+        {/* Right Circuit Callout Leader Nodes (Ref 06 motif) */}
         <div className="hidden w-36 flex-col gap-3 pl-2 sm:flex">
           {CALLOUT_RIGHT.map((c) => (
             <button
@@ -274,7 +327,7 @@ export function AetherCore({
         </div>
       </div>
 
-      {/* Bottom Holographic Floor Ring + Task Ticker (Images 1 & 3) */}
+      {/* Bottom Holographic Volumetric Dais Ring + Task Ticker (Ref 01 & Ref 03) */}
       <div className="mt-1 flex flex-col items-center">
         <div
           className="h-3 w-64 rounded-full border border-[#00E5FF]/45 opacity-75 blur-[0.5px]"

@@ -5,6 +5,19 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    dedupe: ["three"],
+  },
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "three-engine": ["three"],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

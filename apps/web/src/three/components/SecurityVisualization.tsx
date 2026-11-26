@@ -1,0 +1,65 @@
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import type { QualityTier } from "../../styles/tokens";
+import { AdaptiveCanvas } from "./AdaptiveCanvas";
+import { EnvironmentLighting } from "./EnvironmentLighting";
+
+function SentinelPerimeter({ stateName, remainingGrace }: { stateName: string; remainingGrace: number }) {
+  const sweepRef = useRef<THREE.Mesh>(null);
+  const shieldRef = useRef<THREE.Mesh>(null);
+
+  const isAlert = stateName === "GRACE_PERIOD" || stateName === "LOCKED" || stateName === "UNKNOWN_FACE" || stateName === "SECURITY_ALERT";
+  const color = stateName === "LOCKED" || stateName === "SECURITY_ALERT" ? "#FF2A2A" : isAlert ? "#FFB020" : "#00E5FF";
+
+  useFrame((_, delta) => {
+    if (sweepRef.current) sweepRef.current.rotation.z -= delta * (isAlert ? 2.4 : 0.85);
+    if (shieldRef.current) shieldRef.current.rotation.y += delta * 0.35;
+  });
+
+  const radiusScale = stateName === "GRACE_PERIOD" ? Math.max(0.45, remainingGrace / 8) : 1;
+
+  return (
+    <group>
+      <mesh ref={shieldRef} scale={[radiusScale, radiusScale, radiusScale]}>
+        <icosahedronGeometry args={[0.85, 1]} />
+        <meshStandardMaterial color={color} wireframe emissive={color} emissiveIntensity={0.45} />
+      </mesh>
+      <mesh ref={sweepRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.85, 0]}>
+        <ringGeometry args={[1.2, 1.45, 48, 1, 0, Math.PI * 0.45]} />
+        <meshBasicMaterial color={color} side={THREE.DoubleSide} transparent opacity={0.65} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.86, 0]}>
+        <ringGeometry args={[1.44, 1.48, 64]} />
+        <meshBasicMaterial color={color} side={THREE.DoubleSide} transparent opacity={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+export function SecurityVisualization({
+  sentinelState,
+  remainingGrace,
+  qualityOverride = "AUTO",
+  performanceMode = false,
+}: {
+  sentinelState: string;
+  remainingGrace: number;
+  qualityOverride?: QualityTier | "AUTO";
+  performanceMode?: boolean;
+}) {
+  return (
+    <AdaptiveCanvas
+      title="SENTINEL PERIMETER 3D"
+      heightClass="h-[190px]"
+      cameraPosition={[0, 1.4, 3.6]}
+      qualityOverride={qualityOverride}
+      performanceMode={performanceMode}
+      accentColor={sentinelState === "LOCKED" ? "#FF2A2A" : "#00E5FF"}
+      fallbackContent={<span className="font-mono-tech text-xs text-[#00E5FF]">{sentinelState}</span>}
+    >
+      <EnvironmentLighting primaryColor={sentinelState === "LOCKED" ? "#FF2A2A" : "#00E5FF"} />
+      <SentinelPerimeter stateName={sentinelState} remainingGrace={remainingGrace} />
+    </AdaptiveCanvas>
+  );
+}

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Lock, ShieldAlert, ShieldCheck, Trash2, UserCheck } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
+import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import { LazySecurityVisualization } from "../three";
 import type { SentinelState } from "../types/aether";
 
 interface SentinelProps {
@@ -171,6 +174,7 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
 }
 
 export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel }: SentinelProps) {
+  const { qualityTierOverride, wsStatus, wsLastUpdatedAt, wsError } = useHudStore();
   const [events, setEvents] = useState<Array<{ id: string; event_type: string; severity: string; summary: string; created_at: string }>>([]);
   const [sessions, setSessions] = useState<Array<{ id: string; is_current: boolean; device_label: string; ip_address: string; auth_method: string; sentinel_state: string }>>([]);
   const [policy, setPolicy] = useState({
@@ -221,7 +225,34 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pt-3 pb-24">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="space-y-4 lg:col-span-5">
+          <HudFrame
+            title="SENTINEL PERIMETER // 3D"
+            badge={sentinel?.state || "SECURE"}
+            accent={sentinel?.state === "GRACE_PERIOD" || sentinel?.state === "LOCKED" ? "crimson" : "cyan"}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <DataFreshnessBadge
+                source="SENTINEL"
+                lastUpdatedAt={wsLastUpdatedAt}
+                connectionStatus={wsStatus}
+                error={wsError}
+              />
+              {sentinel?.state === "GRACE_PERIOD" && (
+                <span className="font-mono-tech animate-pulse rounded border border-[#FF2A2A] bg-[#FF2A2A]/20 px-2 py-0.5 text-[10px] text-[#FF8A8A]">
+                  AUTO-LOCK IN {sentinel.remaining_grace_seconds.toFixed(1)}s
+                </span>
+              )}
+            </div>
+            <Suspense fallback={<div className="h-[190px]" />}>
+              <LazySecurityVisualization
+                sentinelState={sentinel?.state || "SECURE"}
+                remainingGrace={sentinel?.remaining_grace_seconds ?? policy.grace_seconds}
+                qualityOverride={qualityTierOverride}
+              />
+            </Suspense>
+          </HudFrame>
+
           <HudFrame
             title="AETHER SENTINEL POLICY"
             subtitle="8-second auto-lock state machine · independent backend lock"

@@ -1,8 +1,17 @@
-import React, { useEffect, useState } from "react";
-import { Lock, Mic, Plus, Send, ShieldAlert, Trash2, Zap } from "lucide-react";
+import React, { Suspense, useEffect, useState } from "react";
+import { Globe, Lock, Mic, Plus, Send, ShieldAlert, Trash2, Zap } from "lucide-react";
 import { AetherCore } from "../components/AetherCore";
 import { HudFrame } from "../components/HudFrame";
+import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
+import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import type { QualityTier } from "../styles/tokens";
+import {
+  LazyInteractiveDataGlobe,
+  LazySystemTelemetryScene,
+  SpatialPanel,
+} from "../three";
 import type {
   CoreVisualState,
   LiveTelemetry,
@@ -21,6 +30,8 @@ interface CommandCentreProps {
   setCoreState: (s: CoreVisualState) => void;
   perspective3D: boolean;
   reducedMotion: boolean;
+  performanceMode?: boolean;
+  qualityOverride?: QualityTier | "AUTO";
   onNavigate: (mod: ModuleId) => void;
   onLockNow: () => void;
   onLockedError: (reason: string) => void;
@@ -51,18 +62,26 @@ export function CommandCentreView({
   setCoreState,
   perspective3D,
   reducedMotion,
+  performanceMode = false,
+  qualityOverride = "AUTO",
   onNavigate,
   onLockNow,
   onLockedError,
 }: CommandCentreProps) {
+  const { wsStatus, wsLastUpdatedAt, wsError, actionPhase, actionDetail, setActionLifecycle } =
+    useHudStore();
   const [clock, setClock] = useState(() => new Date());
   const [commandInput, setCommandInput] = useState("");
-  const [lastReply, setLastReply] = useState<string>("AETHER spatial command matrix ready. Type or speak an instruction.");
+  const [lastReply, setLastReply] = useState<string>(
+    "AETHER spatial command matrix ready. Type or speak an instruction."
+  );
   const [activeModel, setActiveModel] = useState("aether-offline-v1");
   const [deviceCount, setDeviceCount] = useState(0);
+  const [connectedServices, setConnectedServices] = useState(0);
   const [notes, setNotes] = useState<QuickNote[]>([]);
   const [newNoteText, setNewNoteText] = useState("");
-  const [audioPulse, setAudioPulse] = useState(0.15);
+  const [audioPulse, setAudioPulse] = useState(0);
+  const [telemetryView3D, setTelemetryView3D] = useState<"bars" | "compute3d" | "globe3d">("bars");
 
   useEffect(() => {
     const id = setInterval(() => setClock(new Date()), 1000);
@@ -76,6 +95,11 @@ export function CommandCentreView({
     apiRequest<{ notes: QuickNote[] }>("/api/v1/notes", {}, onLockedError)
       .then((n) => setNotes(n.notes))
       .catch(() => {});
+    apiRequest<{ integrations: Array<{ status: string }> }>("/api/v1/integrations", {}, onLockedError)
+      .then((i) =>
+        setConnectedServices(i.integrations.filter((x) => x.status === "connected" || x.status === "ready").length)
+      )
+      .catch(() => {});
   }, [onLockedError]);
 
   const handleQuickCommand = async (e: React.FormEvent) => {
@@ -84,26 +108,39 @@ export function CommandCentreView({
     const prompt = commandInput.trim();
     setCommandInput("");
     setCoreState("PROCESSING");
+    setActionLifecycle("REQUESTED", `Dispatching "${prompt}" to NLU router`);
     try {
+      setActionLifecycle("AUTHORIZED", "Session & operator clearance valid");
       const res = await apiRequest<{
         intent: string;
         route_module?: ModuleId | null;
         response_text: string;
+        executed?: boolean;
+        awaiting_confirmation?: boolean;
         ai_result?: { model: string };
       }>(
         "/api/v1/voice/interpret",
         { method: "POST", body: JSON.stringify({ transcript: prompt, execute: true }) },
         onLockedError
       );
+      setActionLifecycle("EXECUTING", `Intent matched: ${res.intent}`);
       setLastReply(res.response_text);
       if (res.ai_result?.model) setActiveModel(res.ai_result.model);
-      setCoreState("RESPONDING");
+      if (res.awaiting_confirmation) {
+        setActionLifecycle("PERMISSION_REQUIRED", res.response_text);
+        setCoreState("WARNING");
+      } else {
+        setActionLifecycle(res.executed ? "VERIFIED" : "ACKNOWLEDGED", `Intent ${res.intent} handled`);
+        setCoreState("RESPONDING");
+      }
       if (res.route_module) {
         setTimeout(() => onNavigate(res.route_module as ModuleId), 450);
       }
       setTimeout(() => setCoreState("IDLE"), 1800);
     } catch (err) {
-      setLastReply(err instanceof Error ? err.message : "Command failed");
+      const msg = err instanceof Error ? err.message : "Command failed";
+      setLastReply(msg);
+      setActionLifecycle("FAILED", msg);
       setCoreState("WARNING");
       setTimeout(() => setCoreState("IDLE"), 1600);
     }
@@ -137,10 +174,9 @@ export function CommandCentreView({
   const toggleCoreVoicePulse = () => {
     if (coreState === "LISTENING") {
       setCoreState("IDLE");
-      setAudioPulse(0.15);
+      setAudioPulse(0);
     } else {
-      setCoreState("LISTENING");
-      setAudioPulse(0.75);
+      setAudioPulse(0);
       onNavigate("voice");
     }
   };
@@ -167,25 +203,30 @@ export function CommandCentreView({
 
   return (
     <div className="perspective-stage mx-auto grid max-w-[1640px] grid-cols-1 gap-4 px-3 pt-2 pb-24 xl:grid-cols-12">
-      {/* LEFT PERSPECTIVE WING (Images 3, 5, 6, 7) */}
-      <aside className={`space-y-3 xl:col-span-3 ${perspective3D ? "wing-left-3d" : ""}`}>
-        {/* Operator Badge */}
-        <HudFrame
+      {/* LEFT PERSPECTIVE WING (Refs 03, 05, 06, 07) */}
+      <aside className="space-y-3 xl:col-span-3">
+        <SpatialPanel
           title={user.callsign || "OPERATOR-01"}
-          subtitle={`${user.display_name} · ${user.role}`}
           badge="ONLINE"
           accent="amber"
+          perspective3D={perspective3D && !reducedMotion}
+          side="left"
+          headerRight={
+            <span className="font-mono-tech text-[10px] text-[#FFE0A3]">
+              {user.display_name} · {user.role}
+            </span>
+          }
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="font-mono-tech text-[11px] text-[#B7DCEB]">
-              <div>HOST: {telemetry?.hostname || "LOCAL-WIN"}</div>
-              <div className="text-[10px] text-[#7DA7BE]">{telemetry?.os || "Windows"}</div>
-            </div>
+              <div className="font-mono-tech text-[11px] text-[#B7DCEB]">
+                <div>HOST: {telemetry?.hostname || "LOCAL-HOST"}</div>
+                <div className="text-[10px] text-[#7DA7BE]">{telemetry?.os || "Telemetry Syncing..."}</div>
+              </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#FFB020]/70 bg-[#FF5500]/15 text-[#FFB020]">
               <Zap className="h-5 w-5" />
             </div>
           </div>
-          {/* Slanted Launch Tabs (Image 5) */}
+          {/* Slanted Launch Tabs (Ref 05) */}
           <div className="mt-3 space-y-1.5">
             {SLANT_TABS.map((t) => (
               <button
@@ -199,39 +240,82 @@ export function CommandCentreView({
               </button>
             ))}
           </div>
-        </HudFrame>
+        </SpatialPanel>
 
-        {/* SYSTEM DIAGNOSTICS / PWR_MONITOR (Images 3 & 7) */}
-        <HudFrame
+        {/* SYSTEM DIAGNOSTICS / 3D TOPOLOGY SWITCHER (Refs 02, 03, 07) */}
+        <SpatialPanel
           title="SYSTEM DIAGNOSTICS"
-          subtitle="Live psutil host telemetry"
           badge={`${cpuPct.toFixed(0)}% CPU`}
+          perspective3D={perspective3D && !reducedMotion}
+          side="left"
+          headerRight={
+            <div className="flex gap-1">
+              {(["bars", "compute3d", "globe3d"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTelemetryView3D(m)}
+                  className={`font-mono-tech rounded border px-1.5 py-0.5 text-[9px] uppercase ${
+                    telemetryView3D === m
+                      ? "border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]"
+                      : "border-[#00E5FF]/20 text-[#7DA7BE]"
+                  }`}
+                >
+                  {m === "bars" ? "2D" : m === "compute3d" ? "3D CPU" : "GLOBE"}
+                </button>
+              ))}
+            </div>
+          }
         >
-          <div className="grid grid-cols-4 gap-2">
-            {/* Segmented Vertical Meters */}
-            {[
-              { label: "CPU", val: cpuPct, color: "#00E5FF" },
-              { label: "RAM", val: ramPct, color: "#FFB020" },
-              { label: "DL", val: Math.min(100, dlKbps / 10), color: "#00FFA3" },
-              { label: "UL", val: Math.min(100, ulKbps / 10), color: "#FF5500" },
-            ].map((bar) => (
-              <div key={bar.label} className="flex flex-col items-center">
-                <div className="flex h-24 w-5 flex-col-reverse gap-0.5 rounded border border-[#00E5FF]/20 bg-[#02050A] p-0.5">
-                  {Array.from({ length: 10 }).map((_, idx) => {
-                    const active = bar.val >= (idx + 1) * 10;
-                    return (
-                      <span
-                        key={idx}
-                        style={{ backgroundColor: active ? bar.color : "rgba(255,255,255,0.06)" }}
-                        className="h-2 w-full rounded-[1px]"
-                      />
-                    );
-                  })}
+          {telemetryView3D === "bars" && (
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: "CPU", val: cpuPct, color: "#00E5FF" },
+                { label: "RAM", val: ramPct, color: "#FFB020" },
+                { label: "DL", val: Math.min(100, dlKbps / 10), color: "#00FFA3" },
+                { label: "UL", val: Math.min(100, ulKbps / 10), color: "#FF5500" },
+              ].map((bar) => (
+                <div key={bar.label} className="flex flex-col items-center">
+                  <div className="flex h-24 w-5 flex-col-reverse gap-0.5 rounded border border-[#00E5FF]/20 bg-[#02050A] p-0.5">
+                    {Array.from({ length: 10 }).map((_, idx) => {
+                      const active = bar.val >= (idx + 1) * 10;
+                      return (
+                        <span
+                          key={idx}
+                          style={{ backgroundColor: active ? bar.color : "rgba(255,255,255,0.06)" }}
+                          className="h-2 w-full rounded-[1px]"
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono-tech mt-1 text-[10px] text-[#8BB6CA]">{bar.label}</span>
                 </div>
-                <span className="font-mono-tech mt-1 text-[10px] text-[#8BB6CA]">{bar.label}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {telemetryView3D === "compute3d" && (
+            <Suspense fallback={<div className="h-[200px]" />}>
+              <LazySystemTelemetryScene
+                perCore={telemetry?.cpu.per_core ?? []}
+                ramPercent={ramPct}
+                qualityOverride={qualityOverride}
+                performanceMode={performanceMode}
+              />
+            </Suspense>
+          )}
+
+          {telemetryView3D === "globe3d" && (
+            <Suspense fallback={<div className="h-[220px]" />}>
+              <LazyInteractiveDataGlobe
+                downloadKbps={dlKbps}
+                uploadKbps={ulKbps}
+                connectedCount={connectedServices}
+                qualityOverride={qualityOverride}
+                performanceMode={performanceMode}
+              />
+            </Suspense>
+          )}
 
           <div className="font-mono-tech mt-3 grid grid-cols-2 gap-1.5 text-[10px] text-[#9BC4D8]">
             <div>RAM: {telemetry?.memory.used_gb ?? 0}/{telemetry?.memory.total_gb ?? 0} GB</div>
@@ -240,7 +324,7 @@ export function CommandCentreView({
             <div>UP: {ulKbps.toFixed(1)} KB/s</div>
           </div>
 
-          {/* 3-Letter Micro LED Status Matrix (Image 2 motif) */}
+          {/* 3-Letter Micro LED Status Matrix (Ref 02) */}
           <div className="mt-3 grid grid-cols-3 gap-1.5">
             {matrixNodes.map((n) => (
               <div
@@ -256,18 +340,24 @@ export function CommandCentreView({
               </div>
             ))}
           </div>
-        </HudFrame>
+        </SpatialPanel>
       </aside>
 
-      {/* CENTER COMMAND STAGE (Images 1, 2, 3, 5, 6, 7) */}
+      {/* CENTER COMMAND STAGE (Refs 01–07) */}
       <section className="flex flex-col items-center justify-between gap-3 xl:col-span-6">
-        {/* Top Program Run Bar */}
-        <div className="flex w-full items-center justify-between rounded border border-[#00E5FF]/20 bg-[#08101C]/75 px-3 py-1.5">
+        {/* Top Program Run Bar + Live Freshness Badge */}
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded border border-[#00E5FF]/20 bg-[#08101C]/75 px-3 py-1.5">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]" />
             <span className="font-hud text-[11px] tracking-[0.2em] text-[#00E5FF]">AETHER CORE // LOCAL-FIRST</span>
           </div>
-          <div className="font-mono-tech flex items-center gap-3 text-[11px] text-[#8BB6CA]">
+          <div className="font-mono-tech flex flex-wrap items-center gap-2 text-[11px] text-[#8BB6CA]">
+            <DataFreshnessBadge
+              source="TELEMETRY"
+              lastUpdatedAt={wsLastUpdatedAt}
+              connectionStatus={wsStatus}
+              error={wsError}
+            />
             <span>UPTIME {Math.floor((telemetry?.uptime_seconds ?? 0) / 3600)}H</span>
             <button
               type="button"
@@ -279,7 +369,7 @@ export function CommandCentreView({
           </div>
         </div>
 
-        {/* Central Animated Core */}
+        {/* Central Animated / 3D Core */}
         <AetherCore
           coreState={coreState}
           activeModel={activeModel}
@@ -289,11 +379,13 @@ export function CommandCentreView({
           audioLevel={audioPulse}
           sentinelState={sentinel?.state || "SECURE"}
           reducedMotion={reducedMotion}
+          performanceMode={performanceMode}
+          qualityOverride={qualityOverride}
           onNavigate={onNavigate}
           onToggleListening={toggleCoreVoicePulse}
         />
 
-        {/* Quick Natural Language & Voice Command Bar */}
+        {/* Quick Natural Language & Voice Command Bar + Action Lifecycle Tracker */}
         <HudFrame title="COMMAND INPUT" badge="NLU + AGENT ROUTER" className="w-full">
           <form onSubmit={handleQuickCommand} className="flex gap-2">
             <button
@@ -307,8 +399,8 @@ export function CommandCentreView({
             <input
               value={commandInput}
               onChange={(e) => setCommandInput(e.target.value)}
-              placeholder='Try: "Turn off the living room lights" or "Summarize today&apos;s activities"'
-              className="font-mono-tech flex-1 rounded border border-[#00E5FF]/30 bg-[#04070D]/90 px-3 py-2 text-xs text-white placeholder-[#5B7D92] focus:border-[#00E5FF] focus:outline-none"
+              placeholder='Try: "Turn off the living room lights" or "Summarize today&#39;s activities"'
+              className="font-mono-tech min-w-0 flex-1 rounded border border-[#00E5FF]/30 bg-[#04070D]/90 px-3 py-2 text-xs text-white placeholder-[#5B7D92] focus:border-[#00E5FF] focus:outline-none"
             />
             <button
               type="submit"
@@ -317,16 +409,24 @@ export function CommandCentreView({
               <Send className="h-3.5 w-3.5" /> EXEC
             </button>
           </form>
+          <div className="mt-2">
+            <ActionLifecycleBar phase={actionPhase} detail={actionDetail} />
+          </div>
           <p className="font-mono-tech mt-2 max-h-20 overflow-y-auto text-[11px] leading-relaxed text-[#B6E0F2]">
             {lastReply}
           </p>
         </HudFrame>
       </section>
 
-      {/* RIGHT PERSPECTIVE WING (Images 2, 3, 5, 6, 7) */}
-      <aside className={`space-y-3 xl:col-span-3 ${perspective3D ? "wing-right-3d" : ""}`}>
-        {/* Clock & Date Dial (Images 2, 5, 6) */}
-        <HudFrame title="TEMPORAL TELEMETRY" badge={monthStr} accent="amber">
+      {/* RIGHT PERSPECTIVE WING (Refs 02, 03, 05, 06, 07) */}
+      <aside className="space-y-3 xl:col-span-3">
+        <SpatialPanel
+          title="TEMPORAL TELEMETRY"
+          badge={monthStr}
+          accent="amber"
+          perspective3D={perspective3D && !reducedMotion}
+          side="right"
+        >
           <div className="flex items-center justify-between">
             <div>
               <div className="font-hud text-4xl font-bold tracking-widest text-[#FFB020]">{timeStr}</div>
@@ -339,14 +439,18 @@ export function CommandCentreView({
               <span className="font-mono-tech text-[9px] text-[#00E5FF]">{monthStr}</span>
             </div>
           </div>
-        </HudFrame>
+          <div className="font-mono-tech mt-2 flex items-center justify-between border-t border-[#FFB020]/20 pt-2 text-[10px] text-[#FFE0A3]">
+            <span><Globe className="mr-1 inline h-3 w-3" /> CONNECTED SERVICES</span>
+            <span>{connectedServices} ACTIVE</span>
+          </div>
+        </SpatialPanel>
 
-        {/* SENTINEL / TACTICAL RADAR SCOPE (Image 3 motif) */}
-        <HudFrame
+        <SpatialPanel
           title="SENTINEL // TACTICAL"
-          subtitle={sentinel?.last_reason || "Security perimeter armed"}
           badge={sentinel?.state || "SECURE"}
           accent={sentinel?.state === "GRACE_PERIOD" || sentinel?.state === "LOCKED" ? "crimson" : "cyan"}
+          perspective3D={perspective3D && !reducedMotion}
+          side="right"
         >
           <div className="flex items-center gap-3">
             <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-[#00E5FF]/50 bg-[#020810]">
@@ -368,7 +472,12 @@ export function CommandCentreView({
             </div>
             <div className="font-mono-tech space-y-1 text-[10px] text-[#9CC7DB]">
               <div>CAMERA: {sentinel?.monitoring_enabled ? "MONITORING" : "PAUSED"}</div>
-              <div>GRACE: {sentinel?.grace_seconds ?? 8}s</div>
+              <div>
+                GRACE:{" "}
+                {sentinel?.remaining_grace_seconds
+                  ? `${sentinel.remaining_grace_seconds.toFixed(1)}s REMAINING`
+                  : `${sentinel?.grace_seconds ?? 8}s POLICY`}
+              </div>
               <div>DEVICES: {deviceCount} ONLINE</div>
               <button
                 type="button"
@@ -379,10 +488,14 @@ export function CommandCentreView({
               </button>
             </div>
           </div>
-        </HudFrame>
+        </SpatialPanel>
 
-        {/* DISK & USB STORAGE STATUS (Image 7 motif) */}
-        <HudFrame title="DISK & STORAGE INFO" badge={`${telemetry?.disks.length ?? 0} VOLS`}>
+        <SpatialPanel
+          title="DISK & STORAGE INFO"
+          badge={`${telemetry?.disks.length ?? 0} VOLS`}
+          perspective3D={perspective3D && !reducedMotion}
+          side="right"
+        >
           <div className="space-y-2">
             {(telemetry?.disks || []).slice(0, 3).map((d) => (
               <div key={d.mountpoint} className="font-mono-tech text-[10px]">
@@ -406,16 +519,20 @@ export function CommandCentreView({
               <div className="font-mono-tech text-[10px] text-[#6D93A8]">USB STORAGE: No removable drives mounted</div>
             )}
           </div>
-        </HudFrame>
+        </SpatialPanel>
 
-        {/* PERSISTENT HUD NOTES (Image 6 motif) */}
-        <HudFrame title="HUD NOTES // SCRATCHPAD" badge={`${notes.length}`}>
+        <SpatialPanel
+          title="HUD NOTES // SCRATCHPAD"
+          badge={`${notes.length}`}
+          perspective3D={perspective3D && !reducedMotion}
+          side="right"
+        >
           <form onSubmit={addNote} className="mb-2 flex gap-1.5">
             <input
               value={newNoteText}
               onChange={(e) => setNewNoteText(e.target.value)}
               placeholder="Add tactical note..."
-              className="font-mono-tech flex-1 rounded border border-[#00E5FF]/25 bg-[#04070D]/90 px-2 py-1 text-[11px] text-white"
+              className="font-mono-tech min-w-0 flex-1 rounded border border-[#00E5FF]/25 bg-[#04070D]/90 px-2 py-1 text-[11px] text-white"
             />
             <button
               type="submit"
@@ -435,14 +552,19 @@ export function CommandCentreView({
                   className="font-mono-tech flex items-start justify-between gap-2 rounded border border-[#00E5FF]/15 bg-[#04070D]/75 px-2 py-1 text-[10px] text-[#BDE5F7]"
                 >
                   <span>• {n.content}</span>
-                  <button type="button" onClick={() => removeNote(n.id)} className="text-[#FF6B6B] hover:text-[#FF2A2A]">
+                  <button
+                    type="button"
+                    aria-label="Delete note"
+                    onClick={() => removeNote(n.id)}
+                    className="text-[#FF6B6B] hover:text-[#FF2A2A]"
+                  >
                     <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
               ))
             )}
           </div>
-        </HudFrame>
+        </SpatialPanel>
       </aside>
     </div>
   );

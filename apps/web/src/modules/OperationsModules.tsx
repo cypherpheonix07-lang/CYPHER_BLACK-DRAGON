@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Cpu, Fingerprint, Folder, Globe, Key, Play, Plus, Shield, Trash2, Workflow } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
+import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
+import { useHudStore } from "../stores/hudStore";
+import type { QualityTier } from "../styles/tokens";
+import { LazySystemTelemetryScene } from "../three";
 import type { LiveTelemetry, SystemCapabilities, UserProfileInfo } from "../types/aether";
 
 export function AutomationStudioView({ onLockedError }: { onLockedError: (r: string) => void }) {
@@ -273,6 +277,7 @@ export function ActivityTimelineView({ onLockedError }: { onLockedError: (r: str
 }
 
 export function AnalyticsDiagnosticsView({ onLockedError, telemetry, capabilities }: { onLockedError: (r: string) => void; telemetry: LiveTelemetry | null; capabilities: SystemCapabilities | null }) {
+  const { qualityTierOverride, wsStatus, wsLastUpdatedAt, wsError } = useHudStore();
   const [analytics, setAnalytics] = useState<{ ai_responses_count: number; total_tokens: number; estimated_total_cost_usd: number; average_latency_ms: number; online_devices: number; security_events_total: number; usage_by_provider: Record<string, number> } | null>(null);
 
   const { data: resourceInfo } = useQuery({
@@ -295,6 +300,17 @@ export function AnalyticsDiagnosticsView({ onLockedError, telemetry, capabilitie
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pt-3 pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <DataFreshnessBadge
+          source="SYSTEM TELEMETRY"
+          lastUpdatedAt={wsLastUpdatedAt}
+          connectionStatus={wsStatus}
+          error={wsError}
+        />
+        <span className="font-mono-tech text-[10px] text-[#7DA7BE]">
+          GPU QUALITY: {qualityTierOverride}
+        </span>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: "AI RESPONSES", val: analytics?.ai_responses_count ?? 0 },
@@ -309,8 +325,11 @@ export function AnalyticsDiagnosticsView({ onLockedError, telemetry, capabilitie
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <HudFrame title="PER-CORE CPU LOAD" badge={`${telemetry?.cpu.core_count ?? 0} THREADS`}>
-          <div className="grid grid-cols-4 gap-2">
+        <HudFrame title="3D COMPUTE & MEMORY TOPOLOGY" badge={`${telemetry?.cpu.core_count ?? 0} THREADS`}>
+          <Suspense fallback={<div className="h-[200px]" />}>
+            <LazySystemTelemetryScene perCore={telemetry?.cpu.per_core ?? []} ramPercent={telemetry?.memory.percent ?? 0} />
+          </Suspense>
+          <div className="mt-3 grid grid-cols-4 gap-2">
             {(telemetry?.cpu.per_core || []).map((pct, idx) => (
               <div key={idx} className="font-mono-tech rounded border border-[#00E5FF]/20 bg-[#04070D] p-2 text-[10px]">
                 <div className="flex justify-between text-[#8AB6CB]"><span>CORE {idx}</span><span>{pct}%</span></div>
@@ -370,6 +389,7 @@ export function SettingsAdminView({
   onUpdateUiSettings: (patch: { perspective_3d?: boolean; reduced_motion?: boolean; performance_mode?: boolean; display_name?: string; callsign?: string }) => Promise<void>;
   onLockedError: (r: string) => void;
 }) {
+  const { qualityTierOverride, setQualityTierOverride } = useHudStore();
   const [displayName, setDisplayName] = useState(user.display_name);
   const [callsign, setCallsign] = useState(user.callsign);
   const [pairInfo, setPairInfo] = useState<{ device_id: string; pair_token: string } | null>(null);
@@ -443,6 +463,20 @@ export function SettingsAdminView({
             <span>3D Perspective HUD Wings</span>
             <input type="checkbox" checked={perspective3D} onChange={(e) => onUpdateUiSettings({ perspective_3d: e.target.checked })} />
           </label>
+          <div className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5">
+            <span>3D Graphics Quality Tier</span>
+            <select
+              value={qualityTierOverride}
+              onChange={(e) => setQualityTierOverride(e.target.value as QualityTier | "AUTO")}
+              className="font-mono-tech rounded border border-[#00E5FF]/30 bg-[#08101C] px-2 py-1 text-[11px] text-[#00E5FF]"
+            >
+              <option value="AUTO">AUTO ADAPTIVE</option>
+              <option value="HIGH">HIGH QUALITY</option>
+              <option value="BALANCED">BALANCED</option>
+              <option value="LOW">LOW (MOBILE/ECO)</option>
+              <option value="FALLBACK">2D FALLBACK ONLY</option>
+            </select>
+          </div>
           <label className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5">
             <span>Reduced Motion Mode</span>
             <input type="checkbox" checked={reducedMotion} onChange={(e) => onUpdateUiSettings({ reduced_motion: e.target.checked })} />
