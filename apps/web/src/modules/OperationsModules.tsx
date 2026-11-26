@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Activity, Cpu, Fingerprint, Folder, Globe, Key, Play, Plus, Shield, Trash2, Workflow } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
 import { apiRequest } from "../services/api";
@@ -274,6 +275,20 @@ export function ActivityTimelineView({ onLockedError }: { onLockedError: (r: str
 export function AnalyticsDiagnosticsView({ onLockedError, telemetry, capabilities }: { onLockedError: (r: string) => void; telemetry: LiveTelemetry | null; capabilities: SystemCapabilities | null }) {
   const [analytics, setAnalytics] = useState<{ ai_responses_count: number; total_tokens: number; estimated_total_cost_usd: number; average_latency_ms: number; online_devices: number; security_events_total: number; usage_by_provider: Record<string, number> } | null>(null);
 
+  const { data: resourceInfo } = useQuery({
+    queryKey: ["system-resources"],
+    queryFn: () =>
+      apiRequest<{
+        quality_mode: string;
+        whisper_model_tier: string;
+        vision_target_fps: number;
+        ram_available_gb: number;
+        ram_total_gb: number;
+        onnx_providers: string[];
+        warnings: string[];
+      }>("/api/v1/system/resources", {}, onLockedError),
+  });
+
   useEffect(() => {
     apiRequest<typeof analytics>("/api/v1/analytics", {}, onLockedError).then(setAnalytics).catch(() => {});
   }, [onLockedError]);
@@ -319,6 +334,19 @@ export function AnalyticsDiagnosticsView({ onLockedError, telemetry, capabilitie
           {capabilities && (
             <div className="font-mono-tech mt-3 text-[10px] text-[#7DA7BE]">
               SENTINEL GRACE: {capabilities.sentinel_default_grace_seconds}s · SIMULATED SANDBOX: {String(capabilities.simulated_devices_enabled)}
+            </div>
+          )}
+          {resourceInfo && (
+            <div className="font-mono-tech mt-2 rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2 text-[10px] text-[#9ED6EC]">
+              <div>
+                ADAPTIVE MODE: {resourceInfo.quality_mode.toUpperCase()} · VISION CAP: {resourceInfo.vision_target_fps} FPS · WHISPER: {resourceInfo.whisper_model_tier}
+              </div>
+              <div className="mt-0.5 text-[#7DA7BE]">
+                FREE RAM: {resourceInfo.ram_available_gb}/{resourceInfo.ram_total_gb} GB · ONNX: {resourceInfo.onnx_providers.join(", ")}
+              </div>
+              {resourceInfo.warnings.length > 0 && (
+                <div className="mt-1 text-[#FFB020]">{resourceInfo.warnings[0]}</div>
+              )}
             </div>
           )}
         </HudFrame>

@@ -3,23 +3,33 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import json
+import logging
+import time
+import uuid
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from services.aether_core.api.auth_router import router as auth_router
 from services.aether_core.api.ecosystem_router import router as ecosystem_router
 from services.aether_core.api.intelligence_router import router as intelligence_router
 from services.aether_core.api.multimodal_router import router as multimodal_router
+from services.aether_core.api.python_first_router import router as python_first_router
 from services.aether_core.api.sentinel_router import router as sentinel_router
 from services.aether_core.api.ws import router as ws_router
 from services.aether_core.config import BASE_DIR, Settings, get_settings
 from services.aether_core.db.base import close_db, get_session_factory, init_db
 from services.aether_core.db.seed import seed_defaults
+from services.aether_core.system.resource_manager import resource_manager
+from services.aether_core.vision.camera_manager import camera_manager
 from services.aether_core.voice.tts_stt import probe_audio_capabilities
+
+logger = logging.getLogger("aether.http")
 
 
 def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
@@ -32,11 +42,12 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         async with factory() as session:
             await seed_defaults(session, cfg)
         yield
+        camera_manager.shutdown()
         await close_db()
 
     app = FastAPI(
         title="AETHER Personal Operating Environment",
-        version="0.1.0",
+        version="0.2.0",
         lifespan=lifespan,
     )
 
@@ -45,20 +56,49 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         allow_origins=cfg.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Companion-Pair-Token"],
+        allow_headers=["Authorization", "Content-Type", "X-Companion-Pair-Token", "X-Correlation-ID"],
     )
 
     @app.middleware("http")
-    async def add_security_headers(request: Request, call_next):
+    async def add_security_and_correlation(request: Request, call_next):
+        corr_id = request.headers.get("X-Correlation-ID") or uuid.uuid4().hex[:16]
+        request.state.correlation_id = corr_id
+        t0 = time.perf_counter()
         response = await call_next(request)
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        response.headers["X-Correlation-ID"] = corr_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        logger.info(
+            json.dumps(
+                {
+                    "correlation_id": corr_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "latency_ms": latency_ms,
+                }
+            )
+        )
         return response
 
     @app.get("/health")
     async def health() -> Dict[str, Any]:
-        return {"status": "online", "service": "aether-core", "version": "0.1.0"}
+        return {"status": "online", "service": "aether-core", "version": "0.2.0"}
+
+    @app.get("/ready")
+    async def ready() -> Dict[str, Any]:
+        factory = get_session_factory()
+        async with factory() as session:
+            await session.execute(text("SELECT 1"))
+        rec = resource_manager.evaluate()
+        return {
+            "ready": True,
+            "database": "connected",
+            "quality_mode": rec.quality_mode,
+            "ram_available_gb": rec.ram_available_gb,
+        }
 
     @app.get("/api/v1/system/capabilities")
     async def system_capabilities() -> Dict[str, Any]:
@@ -82,6 +122,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     app.include_router(multimodal_router)
     app.include_router(intelligence_router)
     app.include_router(ecosystem_router)
+    app.include_router(python_first_router)
     app.include_router(ws_router)
 
     web_dist = BASE_DIR / "apps" / "web" / "dist"

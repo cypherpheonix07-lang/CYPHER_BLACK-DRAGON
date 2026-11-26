@@ -13,6 +13,8 @@ from services.aether_core.config import get_settings
 from services.aether_core.crypto import TokenService
 from services.aether_core.db.base import get_session_factory
 from services.aether_core.security.dependencies import resolve_auth_context
+from services.aether_core.system.resource_manager import resource_manager
+from services.aether_core.vision.camera_manager import camera_manager
 from services.aether_core.vision.sentinel import sentinel_manager
 
 router = APIRouter(tags=["websocket"])
@@ -44,8 +46,7 @@ class ConnectionHub:
 ws_hub = ConnectionHub()
 
 
-@router.websocket("/ws/stream")
-async def websocket_stream(ws: WebSocket) -> None:
+async def _run_authenticated_channel(ws: WebSocket, channel: str) -> None:
     token = ws.query_params.get("token") or ws.cookies.get("aether_session")
     if not token:
         await ws.close(code=4401, reason="Authentication required")
@@ -73,19 +74,70 @@ async def websocket_stream(ws: WebSocket) -> None:
                 is_locked = bool(sess.is_locked) if sess else True
                 sentinel_dict = sentinel_manager.get(session_id, settings.sentinel_grace_seconds).to_dict()
 
-            payload = {
-                "telemetry": telemetry_collector.collect(),
-                "sentinel": sentinel_dict,
-                "session_locked": is_locked,
-            }
-            await ws.send_text(json.dumps({"type": "telemetry_tick", "payload": payload}))
+            if is_locked and channel in ("assistant", "voice", "vision", "devices"):
+                payload: Dict[str, Any] = {
+                    "channel": channel,
+                    "locked": True,
+                    "sentinel": sentinel_dict,
+                }
+            elif channel == "security":
+                payload = {"channel": channel, "sentinel": sentinel_dict, "session_locked": is_locked}
+            elif channel == "vision":
+                payload = {"channel": channel, "camera": camera_manager.get_status(), "sentinel": sentinel_dict}
+            elif channel == "system":
+                payload = {"channel": channel, "telemetry": telemetry_collector.collect(), "resources": resource_manager.evaluate().to_dict()}
+            else:
+                payload = {
+                    "channel": channel,
+                    "telemetry": telemetry_collector.collect(),
+                    "sentinel": sentinel_dict,
+                    "session_locked": is_locked,
+                }
+
+            event_name = "telemetry_tick" if channel == "stream" else f"{channel}_tick"
+            await ws.send_text(json.dumps({"type": event_name, "payload": payload}))
             try:
                 raw_in = await asyncio.wait_for(ws.receive_text(), timeout=1.5)
                 if raw_in == "ping":
-                    await ws.send_text(json.dumps({"type": "pong"}))
+                    await ws.send_text(json.dumps({"type": "pong", "channel": channel}))
             except asyncio.TimeoutError:
                 pass
     except WebSocketDisconnect:
         pass
     finally:
         ws_hub.disconnect(user_id, ws)
+
+
+@router.websocket("/ws/stream")
+async def websocket_stream(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "stream")
+
+
+@router.websocket("/ws/assistant")
+async def websocket_assistant(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "assistant")
+
+
+@router.websocket("/ws/voice")
+async def websocket_voice(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "voice")
+
+
+@router.websocket("/ws/vision")
+async def websocket_vision(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "vision")
+
+
+@router.websocket("/ws/security")
+async def websocket_security(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "security")
+
+
+@router.websocket("/ws/devices")
+async def websocket_devices(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "devices")
+
+
+@router.websocket("/ws/system")
+async def websocket_system(ws: WebSocket) -> None:
+    await _run_authenticated_channel(ws, "system")

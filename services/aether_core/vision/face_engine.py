@@ -15,8 +15,9 @@ import cv2
 import numpy as np
 
 
-_FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-_EYE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml")
+_HAAR_DIR = getattr(cv2, "data").haarcascades
+_FACE_CASCADE = cv2.CascadeClassifier(_HAAR_DIR + "haarcascade_frontalface_default.xml")
+_EYE_CASCADE = cv2.CascadeClassifier(_HAAR_DIR + "haarcascade_eye.xml")
 
 
 @dataclass

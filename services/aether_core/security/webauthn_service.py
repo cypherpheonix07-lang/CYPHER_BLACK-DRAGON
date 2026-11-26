@@ -98,8 +98,8 @@ async def finish_passkey_registration(
     if exp < datetime.now(timezone.utc):
         raise ValueError("Registration challenge expired.")
 
-    expected_origins = list(dict.fromkeys([origin_override] + settings.allowed_origins + [settings.webauthn_origin]))
-    expected_origins = [o for o in expected_origins if o]
+    raw_origins = [origin_override, *settings.allowed_origins, settings.webauthn_origin]
+    expected_origins: List[str] = list(dict.fromkeys([o for o in raw_origins if o]))
 
     verified = verify_registration_response(
         credential=credential_payload,
@@ -196,8 +196,8 @@ async def finish_passkey_authentication(
     if cred is None or not cred.webauthn_public_key:
         raise ValueError("Passkey credential not recognized.")
 
-    expected_origins = list(dict.fromkeys([origin_override] + settings.allowed_origins + [settings.webauthn_origin]))
-    expected_origins = [o for o in expected_origins if o]
+    raw_origins = [origin_override, *settings.allowed_origins, settings.webauthn_origin]
+    expected_origins: List[str] = list(dict.fromkeys([o for o in raw_origins if o]))
 
     verified = verify_authentication_response(
         credential=credential_payload,

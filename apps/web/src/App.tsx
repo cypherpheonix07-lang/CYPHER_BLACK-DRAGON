@@ -29,10 +29,9 @@ import {
 } from "./modules/OperationsModules";
 import { FaceRecognitionView, SecuritySentinelView } from "./modules/SentinelModules";
 import { apiRequest, getStoredToken, setStoredToken } from "./services/api";
+import { useHudStore } from "./stores/hudStore";
 import type {
-  CoreVisualState,
   LiveTelemetry,
-  ModuleId,
   SentinelState,
   SystemCapabilities,
   UserProfileInfo,
@@ -53,15 +52,22 @@ export function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isLocked, setIsLocked] = useState(false);
   const [lockReason, setLockReason] = useState<string | undefined>(undefined);
-  const [activeModule, setActiveModule] = useState<ModuleId>("command-centre");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [telemetry, setTelemetry] = useState<LiveTelemetry | null>(null);
-  const [sentinel, setSentinel] = useState<SentinelState | null>(null);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
-  const [coreState, setCoreState] = useState<CoreVisualState>("IDLE");
   const [perspective3D, setPerspective3D] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [performanceMode, setPerformanceMode] = useState(false);
+
+  const {
+    activeModule,
+    coreState,
+    telemetry,
+    sentinel,
+    setActiveModule,
+    setCoreState,
+    setTelemetry,
+    setSentinel,
+  } = useHudStore();
 
   const handleLockedError = useCallback((reason: string) => {
     setIsLocked(true);

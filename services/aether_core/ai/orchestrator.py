@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.aether_core.ai.langgraph_engine import run_agent_planning_graph
 from services.aether_core.ai.memory import search_memories
 from services.aether_core.ai.providers import (
     ProviderResponse,
@@ -175,8 +176,13 @@ async def run_orchestrated_chat(
     memories = await search_memories(db, user_id=user_id, query=prompt, top_k=4)
     memory_snippets = [f"[{m.category}] {m.title}: {m.content} (score={s})" for m, s in memories if s > 0.15]
 
-    # Telemetry & intent plan
+    # Telemetry & stateful LangGraph planning + permission validation
     telemetry = telemetry_collector.collect()
+    graph_state = run_agent_planning_graph(
+        prompt=prompt,
+        requested_agent=agent.slug,
+        memory_snippets=memory_snippets,
+    )
     intent_plan = parse_voice_intent(prompt)
     dev_res = await db.execute(select(Device).where(Device.is_online.is_(True)))
     online_devices = dev_res.scalars().all()
@@ -187,11 +193,7 @@ async def run_orchestrated_chat(
         agent_slug=agent.slug,
         title=f"{agent.name}: {prompt[:60]}",
         input_prompt=prompt,
-        plan_steps=[
-            {"step": "intent_classification", "intent": intent_plan.intent, "confidence": intent_plan.confidence},
-            {"step": "memory_retrieval", "matches": len(memory_snippets)},
-            {"step": "permission_validation", "scope": intent_plan.permission_scope, "requires_confirmation": intent_plan.requires_confirmation},
-        ],
+        plan_steps=list(graph_state.get("execution_plan") or []) + [{"langgraph_trace": graph_state.get("trace", [])}],
         status="awaiting_approval" if intent_plan.requires_confirmation else "completed",
         requires_approval=intent_plan.requires_confirmation,
     )
@@ -199,7 +201,8 @@ async def run_orchestrated_chat(
     await db.flush()
 
     routing_res = await db.execute(select(ApplicationSetting).where(ApplicationSetting.key == "ai_routing"))
-    routing_cfg = (routing_res.scalar_one_or_none().value_json if routing_res else None) or {}
+    routing_row = routing_res.scalar_one_or_none()
+    routing_cfg = (routing_row.value_json if routing_row else None) or {}
     fallback_enabled = bool(routing_cfg.get("fallback_enabled", True))
 
     system_prompt = (

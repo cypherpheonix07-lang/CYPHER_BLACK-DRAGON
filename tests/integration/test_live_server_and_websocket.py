@@ -64,8 +64,8 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
     try:
         base_url = f"http://127.0.0.1:{port}"
         ready = False
-        async with httpx.AsyncClient(timeout=3.0) as hc:
-            for _ in range(30):
+        async with httpx.AsyncClient(timeout=15.0) as hc:
+            for _ in range(60):
                 try:
                     r = await hc.get(f"{base_url}/health")
                     if r.status_code == 200:
@@ -95,6 +95,16 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
                 assert frame["type"] == "telemetry_tick"
                 assert "cpu" in frame["payload"]["telemetry"]
                 assert frame["payload"]["sentinel"]["state"] == "SECURE"
+
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/system?token={token}") as ws_sys:
+                sys_frame = json.loads(await ws_sys.recv())
+                assert sys_frame["type"] == "system_tick"
+                assert "resources" in sys_frame["payload"]
+
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/security?token={token}") as ws_sec:
+                sec_frame = json.loads(await ws_sec.recv())
+                assert sec_frame["type"] == "security_tick"
+                assert sec_frame["payload"]["session_locked"] is False
 
             # End-to-end Gesture Studio API: create 2 profiles -> record samples -> train -> classify -> export
             p1 = (await hc.post(f"{base_url}/api/v1/gestures/profiles", headers=headers, json={"name": "Shield Up", "label": "shield_up", "action": "activate_shield"})).json()

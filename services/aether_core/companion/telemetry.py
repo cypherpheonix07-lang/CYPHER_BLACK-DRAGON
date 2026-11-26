@@ -86,7 +86,7 @@ class TelemetryCollector:
             try:
                 t_map = psutil.sensors_temperatures()
                 if t_map:
-                    first_list = next(iter(t_map.values()), [])
+                    first_list: List[Any] = next(iter(t_map.values()), [])
                     if first_list:
                         temps = round(float(first_list[0].current), 1)
             except Exception:

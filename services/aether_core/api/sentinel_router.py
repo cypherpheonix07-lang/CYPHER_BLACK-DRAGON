@@ -409,8 +409,8 @@ async def evaluate_sentinel_frame(
             )
 
     ev = res.get("event")
-    if ev:
-        ev_type, ev_sev, ev_msg = ev  # type: ignore[misc]
+    if isinstance(ev, tuple) and len(ev) == 3:
+        ev_type, ev_sev, ev_msg = str(ev[0]), str(ev[1]), str(ev[2])
         await record_security_event(
             db,
             event_type=ev_type,

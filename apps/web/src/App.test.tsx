@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AetherCore } from "./components/AetherCore";
 import { ALL_MODULES, TacticalDock } from "./components/TacticalDock";
+import { useHudStore } from "./stores/hudStore";
 
 describe("AETHER Spatial HUD Components", () => {
   it("renders all 20 navigation modules in registry", () => {
@@ -39,5 +40,12 @@ describe("AETHER Spatial HUD Components", () => {
     expect(screen.getByText("Voice")).toBeTruthy();
     expect(screen.getByText("Security")).toBeTruthy();
     expect(screen.getByText("All 20")).toBeTruthy();
+  });
+
+  it("updates Zustand HUD state cleanly", () => {
+    useHudStore.getState().setCoreState("LISTENING");
+    useHudStore.getState().setActiveModule("voice");
+    expect(useHudStore.getState().coreState).toBe("LISTENING");
+    expect(useHudStore.getState().activeModule).toBe("voice");
   });
 });
