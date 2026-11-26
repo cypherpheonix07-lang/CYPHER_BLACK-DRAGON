@@ -1,0 +1,148 @@
+"""Runtime configuration and local-first secret bootstrap for AETHER."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+DATA_DIR = BASE_DIR / "data"
+SECRETS_FILE = DATA_DIR / ".aether_secrets.json"
+
+
+def _ensure_local_secret_bundle() -> dict[str, str]:
+    """Generate and persist local cryptographic secrets if not supplied via env."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if SECRETS_FILE.exists():
+        try:
+            loaded = json.loads(SECRETS_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and loaded.get("jwt_secret") and loaded.get("master_key"):
+                return loaded
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    bundle = {
+        "jwt_secret": secrets.token_urlsafe(48),
+        "master_key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"),
+        "companion_secret": secrets.token_urlsafe(32),
+    }
+    SECRETS_FILE.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+    try:
+        os.chmod(SECRETS_FILE, 0o600)
+    except OSError:
+        pass
+    return bundle
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment and local `.env`."""
+
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    aether_env: str = Field(default="development", alias="AETHER_ENV")
+    aether_host: str = Field(default="127.0.0.1", alias="AETHER_HOST")
+    aether_port: int = Field(default=8420, alias="AETHER_PORT")
+    aether_web_origin: str = Field(default="http://127.0.0.1:5173", alias="AETHER_WEB_ORIGIN")
+    aether_allowed_origins: str = Field(
+        default="http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8420,http://localhost:8420",
+        alias="AETHER_ALLOWED_ORIGINS",
+    )
+
+    aether_jwt_secret: str = Field(default="", alias="AETHER_JWT_SECRET")
+    aether_master_key: str = Field(default="", alias="AETHER_MASTER_KEY")
+    aether_companion_secret: str = Field(default="", alias="AETHER_COMPANION_SECRET")
+
+    webauthn_rp_id: str = Field(default="localhost", alias="AETHER_WEBAUTHN_RP_ID")
+    webauthn_rp_name: str = Field(
+        default="AETHER Personal Command Centre", alias="AETHER_WEBAUTHN_RP_NAME"
+    )
+    webauthn_origin: str = Field(default="http://localhost:5173", alias="AETHER_WEBAUTHN_ORIGIN")
+
+    sentinel_grace_seconds: int = Field(default=8, ge=3, le=60, alias="AETHER_SENTINEL_GRACE_SECONDS")
+    idle_lock_minutes: int = Field(default=15, ge=1, le=240, alias="AETHER_IDLE_LOCK_MINUTES")
+    face_threshold: float = Field(default=0.68, ge=0.4, le=0.98, alias="AETHER_FACE_THRESHOLD")
+
+    database_url: str = Field(
+        default=f"sqlite+aiosqlite:///{(DATA_DIR / 'aether.db').as_posix()}",
+        alias="DATABASE_URL",
+    )
+    redis_url: str = Field(default="", alias="REDIS_URL")
+
+    openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
+    openai_model: str = Field(default="gpt-5.2", alias="OPENAI_MODEL")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-3-flash-preview", alias="GEMINI_MODEL")
+    anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
+    anthropic_model: str = Field(default="claude-sonnet-4-5", alias="ANTHROPIC_MODEL")
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
+    ollama_model: str = Field(default="llama3.2", alias="OLLAMA_MODEL")
+
+    google_client_id: str = Field(default="", alias="GOOGLE_CLIENT_ID")
+    google_client_secret: str = Field(default="", alias="GOOGLE_CLIENT_SECRET")
+    google_redirect_uri: str = Field(
+        default="http://127.0.0.1:8420/api/v1/integrations/google/callback",
+        alias="GOOGLE_REDIRECT_URI",
+    )
+
+    home_assistant_url: str = Field(default="", alias="HOME_ASSISTANT_URL")
+    home_assistant_token: str = Field(default="", alias="HOME_ASSISTANT_TOKEN")
+    mqtt_broker_host: str = Field(default="", alias="MQTT_BROKER_HOST")
+    mqtt_broker_port: int = Field(default=1883, alias="MQTT_BROKER_PORT")
+    mqtt_username: str = Field(default="", alias="MQTT_USERNAME")
+    mqtt_password: str = Field(default="", alias="MQTT_PASSWORD")
+    simulated_devices_enabled: bool = Field(default=True, alias="AETHER_SIMULATED_DEVICES_ENABLED")
+
+    companion_host: str = Field(default="127.0.0.1", alias="AETHER_COMPANION_HOST")
+    companion_port: int = Field(default=8421, alias="AETHER_COMPANION_PORT")
+    companion_allow_workstation_lock: bool = Field(
+        default=False, alias="AETHER_COMPANION_ALLOW_WORKSTATION_LOCK"
+    )
+    companion_allowed_roots: str = Field(default="", alias="AETHER_COMPANION_ALLOWED_ROOTS")
+
+    @property
+    def allowed_origins(self) -> List[str]:
+        return [o.strip() for o in self.aether_allowed_origins.split(",") if o.strip()]
+
+    @property
+    def jwt_secret(self) -> str:
+        if self.aether_jwt_secret:
+            return self.aether_jwt_secret
+        return _ensure_local_secret_bundle()["jwt_secret"]
+
+    @property
+    def master_key_b64(self) -> str:
+        if self.aether_master_key:
+            return self.aether_master_key
+        return _ensure_local_secret_bundle()["master_key"]
+
+    @property
+    def companion_secret(self) -> str:
+        if self.aether_companion_secret:
+            return self.aether_companion_secret
+        return _ensure_local_secret_bundle()["companion_secret"]
+
+    @property
+    def allowed_workspace_roots(self) -> List[Path]:
+        if self.companion_allowed_roots.strip():
+            return [Path(p.strip()).resolve() for p in self.companion_allowed_roots.split(";") if p.strip()]
+        return [BASE_DIR.resolve()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached runtime Settings instance."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return Settings()

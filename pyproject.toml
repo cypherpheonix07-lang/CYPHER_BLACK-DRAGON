@@ -1,0 +1,63 @@
+[project]
+name = "aether-os"
+version = "0.1.0"
+description = "AETHER — Local-First Multimodal Personal AI Operating Environment"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "websockets>=13.0",
+    "python-multipart>=0.0.12",
+    "httpx>=0.27.2",
+    "sqlalchemy[asyncio]>=2.0.35",
+    "greenlet>=3.1.0",
+    "aiosqlite>=0.20.0",
+    "alembic>=1.14.0",
+    "pydantic[email]>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "python-dotenv>=1.0.1",
+    "pyyaml>=6.0.2",
+    "argon2-cffi>=23.1.0",
+    "cryptography>=43.0.0",
+    "pyjwt>=2.9.0",
+    "webauthn>=2.2.0",
+    "numpy>=2.0.0",
+    "scikit-learn>=1.5.0",
+    "pillow>=10.4.0",
+    "opencv-contrib-python>=4.10.0,<5.0",
+    "mediapipe>=0.10.14",
+    "psutil>=6.0.0",
+    "paho-mqtt>=2.1.0",
+    "openai>=1.55.0",
+    "anthropic>=0.40.0",
+    "google-genai>=1.0.0",
+    "google-auth>=2.35.0",
+    "google-auth-oauthlib>=1.2.1",
+    "google-api-python-client>=2.150.0",
+    "pyttsx3>=2.98",
+    "sounddevice>=0.5.0",
+    "pywin32>=308; sys_platform == 'win32'",
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.7.0",
+]
+
+[project.scripts]
+aether = "services.aether_core.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
