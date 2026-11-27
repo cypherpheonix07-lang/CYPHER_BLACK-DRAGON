@@ -5,6 +5,7 @@ import { AetherCore } from "../components/AetherCore";
 import { SidebarNav } from "../components/SidebarNav";
 import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
+import { CommandCentreView } from "../modules/CommandCentreView";
 import { GestureIntelligenceView } from "../modules/MultimodalModules";
 import { RealtimeConnectionManager } from "../services/realtime/connectionManager";
 import { useHudStore } from "../stores/hudStore";
@@ -273,5 +274,83 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     await waitFor(() =>
       expect(screen.getByText(/Webcam permission denied or hardware missing/i)).toBeTruthy()
     );
+  });
+
+  it("renders orbital 3-blade CommandCentre layout and AetherCore interactive compass", async () => {
+    const onNavigate = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ devices: [], notes: [], integrations: [] }),
+      })
+    );
+
+    render(
+      <CommandCentreView
+        user={{
+          id: "u1",
+          email: "op@aether.local",
+          username: "op",
+          role: "admin",
+          display_name: "Operator",
+          callsign: "CIPHER",
+        }}
+        telemetry={{
+          timestamp: Date.now(),
+          hostname: "AETHER-CORE",
+          os: "Windows",
+          arch: "AMD64",
+          uptime_seconds: 1200,
+          cpu: { percent: 34, per_core: [30, 38], core_count: 2, freq_mhz: 3600, temp_c: null },
+          memory: { percent: 52, used_gb: 8.2, total_gb: 16, available_gb: 7.8 },
+          network: { download_kbps: 120, upload_kbps: 45, bytes_recv_mb: 240, bytes_sent_mb: 88 },
+          disks: [
+            {
+              device: "C:",
+              mountpoint: "C:\\",
+              fstype: "NTFS",
+              status: "OK",
+              total_gb: 500,
+              used_gb: 210,
+              free_gb: 290,
+              percent: 42,
+            },
+          ],
+          removable_drives: [
+            { device: "E:", mountpoint: "E:\\", status: "USB", total_gb: 64, percent: 68 },
+          ],
+          battery: null,
+          top_processes: [],
+        }}
+        sentinel={null}
+        capabilities={{
+          platform: "Windows",
+          providers: { openai: true, gemini: false },
+          audio: { python_mic_available: true, local_tts_available: true, offline_stt_note: "ok" },
+          simulated_devices_enabled: true,
+          sentinel_default_grace_seconds: 10,
+        }}
+        coreState="IDLE"
+        setCoreState={vi.fn()}
+        perspective3D={true}
+        reducedMotion={true}
+        onNavigate={onNavigate}
+        onLockNow={vi.fn()}
+        onLockedError={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText("AETHER Orbital Precision Compass Core")).toBeTruthy();
+    expect(screen.getByText("SYSTEM DIAGNOSTICS")).toBeTruthy();
+    expect(screen.getByText("DISK STATUS")).toBeTruthy();
+    expect(screen.getByText("USB STORAGE INFO")).toBeTruthy();
+    expect(screen.getByText(/\(E:\\\) USB/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Quick open Agent Command/i }));
+    });
+    expect(onNavigate).toHaveBeenCalledWith("agents");
   });
 });

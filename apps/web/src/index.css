@@ -2,25 +2,26 @@
 
 @layer base {
   :root {
-    --aether-bg: #04070d;
+    --aether-bg: #000000;
     --aether-cyan: #00e5ff;
-    --aether-cyan-dim: #00a8cc;
+    --aether-cobalt: #2563eb;
+    --aether-silver: rgba(203, 224, 244, 0.35);
     --aether-amber: #ff5500;
     --aether-gold: #ffb020;
     --aether-crimson: #ff2a2a;
-    --aether-surface: rgba(8, 16, 28, 0.7);
-    --aether-border: rgba(0, 229, 255, 0.2);
+    --aether-surface: rgba(4, 9, 16, 0.84);
+    --aether-border: rgba(186, 222, 248, 0.22);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(0, 229, 255, 0.3) rgba(4, 7, 13, 0.8);
+    scrollbar-color: rgba(0, 229, 255, 0.32) rgba(0, 0, 0, 0.9);
   }
 
   body {
     margin: 0;
-    background-color: #04070d;
-    color: #e6f8ff;
+    background-color: #000000;
+    color: #f0f8ff;
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
@@ -35,29 +36,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Deep-space pure black backdrop with restrained orbital vignette and faint calibration hairlines */
 .hud-micro-grid {
-  background-color: #04070d;
+  background-color: #000000;
   background-image:
-    radial-gradient(circle at 50% 45%, rgba(0, 229, 255, 0.08) 0%, rgba(4, 7, 13, 0) 58%),
-    linear-gradient(to right, rgba(0, 229, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(circle at 52% 46%, rgba(0, 229, 255, 0.06) 0%, rgba(15, 36, 68, 0.04) 36%, rgba(0, 0, 0, 0) 64%),
+    linear-gradient(to right, rgba(186, 222, 248, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(186, 222, 248, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
 }
 
 .hud-glass {
-  background: linear-gradient(145deg, rgba(10, 20, 36, 0.76), rgba(4, 9, 17, 0.86));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: linear-gradient(155deg, rgba(6, 12, 22, 0.88), rgba(2, 5, 10, 0.94));
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(186, 222, 248, 0.22);
   box-shadow:
-    inset 0 0 24px rgba(0, 229, 255, 0.04),
-    0 12px 38px rgba(0, 0, 0, 0.65);
+    inset 0 0 22px rgba(0, 229, 255, 0.04),
+    0 14px 40px rgba(0, 0, 0, 0.85);
 }
 
 .hud-glass-amber {
-  background: linear-gradient(145deg, rgba(22, 14, 10, 0.76), rgba(6, 9, 15, 0.88));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 176, 32, 0.28);
-  box-shadow: inset 0 0 22px rgba(255, 85, 0, 0.06), 0 12px 36px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(155deg, rgba(18, 12, 8, 0.86), rgba(4, 6, 10, 0.94));
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 176, 32, 0.34);
+  box-shadow: inset 0 0 20px rgba(255, 85, 0, 0.06), 0 14px 36px rgba(0, 0, 0, 0.85);
 }
 
 .hud-chamfer {
@@ -73,27 +75,73 @@
   );
 }
 
+.hud-blade-diag {
+  clip-path: polygon(18px 0, 100% 6px, calc(100% - 8px) calc(100% - 16px), 10px 100%, 0 calc(100% - 22px), 0 20px);
+}
+
+.hud-blade-disk {
+  clip-path: polygon(0 10px, calc(100% - 14px) 0, 100% 14px, calc(100% - 16px) 100%, 16px calc(100% - 6px), 0 calc(100% - 18px));
+}
+
+.hud-blade-usb {
+  clip-path: polygon(16px 0, 100% 10px, 100% calc(100% - 16px), calc(100% - 14px) 100%, 0 calc(100% - 12px), 8px 14px);
+}
+
 .hud-slant-tab {
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 10px 100%);
 }
 
+.hud-ruler-x {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(226, 238, 250, 0.48) 0 1px,
+    transparent 1px 7px
+  );
+}
+
+.hud-ruler-y {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(226, 238, 250, 0.45) 0 1px,
+    transparent 1px 6px
+  );
+}
+
 .perspective-stage {
-  perspective: 1400px;
+  perspective: 1450px;
 }
 
 .wing-left-3d {
-  transform: rotateY(9deg) translateZ(0);
+  transform: rotateY(10deg) translateZ(0);
   transform-origin: left center;
 }
 
 .wing-right-3d {
-  transform: rotateY(-9deg) translateZ(0);
+  transform: rotateY(-10deg) translateZ(0);
   transform-origin: right center;
 }
 
-@media (max-width: 1180px) {
+.blade-diag-tilt {
+  transform: rotateY(11deg) rotateZ(-4.5deg);
+  transform-origin: right center;
+}
+
+.blade-disk-tilt {
+  transform: rotateY(10deg) rotateZ(4.5deg);
+  transform-origin: top right;
+}
+
+.blade-usb-tilt {
+  transform: rotateY(-11deg) rotateZ(-5.5deg);
+  transform-origin: top left;
+}
+
+@media (max-width: 1279px) {
   .wing-left-3d,
-  .wing-right-3d {
+  .wing-right-3d,
+  .blade-diag-tilt,
+  .blade-disk-tilt,
+  .blade-usb-tilt {
     transform: none;
   }
 }
@@ -109,11 +157,11 @@
 }
 
 .spin-slow {
-  animation: hudSpinSlow 32s linear infinite;
+  animation: hudSpinSlow 36s linear infinite;
 }
 
 .spin-rev {
-  animation: hudSpinRev 22s linear infinite;
+  animation: hudSpinRev 24s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -48,8 +48,8 @@ function NavGroupList({
             onClick={() => onSelect(item.id)}
             className={`group flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-xs transition ${
               active
-                ? "border border-[#00E5FF]/50 bg-[#00E5FF]/15 text-[#00E5FF] shadow-[0_0_14px_rgba(0,229,255,0.16)]"
-                : "border border-transparent text-[#8DA6B8] hover:border-[#00E5FF]/20 hover:bg-[#0B1420]/80 hover:text-[#EAF7FF]"
+                ? "border border-[#00E5FF]/60 bg-[#2563EB]/20 text-white shadow-[0_0_16px_rgba(37,99,235,0.28)]"
+                : "border border-transparent text-[#94B8D4] hover:border-[#CBE0F4]/25 hover:bg-[#050C17] hover:text-white"
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -79,9 +79,9 @@ export function SidebarNav({
         }`}
       >
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-[#00E5FF]/15 pb-2">
+          <div className="flex items-center justify-between border-b border-[#CBE0F4]/20 pb-2">
             {!collapsed && (
-              <span className="font-hud text-[10px] tracking-[0.22em] text-[#00E5FF] uppercase">
+              <span className="font-hud text-[10px] tracking-[0.22em] text-[#CBE0F4] uppercase">
                 MODULES · 20
               </span>
             )}
@@ -89,7 +89,7 @@ export function SidebarNav({
               type="button"
               onClick={onToggleCollapsed}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="rounded border border-[#00E5FF]/25 p-1 text-[#8DA6B8] hover:border-[#00E5FF] hover:text-[#00E5FF]"
+              className="rounded border border-[#CBE0F4]/25 p-1 text-[#94B8D4] hover:border-[#00E5FF] hover:text-[#00E5FF]"
             >
               {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
             </button>
@@ -101,7 +101,7 @@ export function SidebarNav({
             return (
               <div key={group} className="space-y-1">
                 {!collapsed && (
-                  <p className="font-mono-tech px-1 text-[9px] tracking-[0.18em] text-[#5C7D93] uppercase">
+                  <p className="font-mono-tech px-1 text-[9px] tracking-[0.18em] text-[#64748B] uppercase">
                     {group}
                   </p>
                 )}
@@ -121,13 +121,13 @@ export function SidebarNav({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex bg-black/75 backdrop-blur-xs lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation Drawer">
           <aside className="hud-glass flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto p-4">
-            <div className="mb-4 flex items-center justify-between border-b border-[#00E5FF]/20 pb-2">
-              <span className="font-hud text-xs tracking-[0.2em] text-[#00E5FF] uppercase">AETHER MATRIX</span>
+            <div className="mb-4 flex items-center justify-between border-b border-[#CBE0F4]/20 pb-2">
+              <span className="font-hud text-xs tracking-[0.2em] text-white uppercase">AETHER MATRIX</span>
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close navigation menu"
-                className="rounded border border-[#00E5FF]/30 p-1 text-[#8DA6B8] hover:text-white"
+                className="rounded border border-[#CBE0F4]/30 p-1 text-[#94B8D4] hover:border-[#00E5FF] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

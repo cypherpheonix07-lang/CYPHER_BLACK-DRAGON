@@ -2,20 +2,21 @@ export type QualityTier = "HIGH" | "BALANCED" | "LOW" | "FALLBACK";
 
 export const AETHER_TOKENS = {
   colors: {
-    bgPrimary: "#04070D",
-    bgSecondary: "#080F18",
-    panelBg: "#0B1420",
-    panelGlass: "rgba(11, 20, 32, 0.72)",
+    bgPrimary: "#000000",
+    bgSecondary: "#03070D",
+    panelBg: "#050B14",
+    panelGlass: "rgba(5, 11, 20, 0.84)",
     cyanPrimary: "#00E5FF",
-    cyanSecondary: "#00AFCB",
-    textPrimary: "#EAF7FF",
-    textSecondary: "#8DA6B8",
+    cyanSecondary: "#2563EB",
+    silverHairline: "rgba(203, 224, 244, 0.34)",
+    textPrimary: "#F0F8FF",
+    textSecondary: "#94B3C9",
     warningAmber: "#FFB020",
     tacticalOrange: "#FF5500",
     criticalCrimson: "#FF2A2A",
     successGreen: "#22C55E",
-    borderSubtle: "rgba(0, 229, 255, 0.18)",
-    borderFocus: "rgba(0, 229, 255, 0.55)",
+    borderSubtle: "rgba(186, 222, 248, 0.2)",
+    borderFocus: "rgba(0, 229, 255, 0.65)",
   },
   typography: {
     hudDisplay: '"Orbitron", "JetBrains Mono", sans-serif',
@@ -25,11 +26,11 @@ export const AETHER_TOKENS = {
   spacing: {
     panelPadding: "14px",
     gridGap: "16px",
-    dockHeight: "68px",
+    dockHeight: "64px",
   },
   radius: {
-    panel: "4px",
-    control: "4px",
+    panel: "2px",
+    control: "3px",
     pill: "9999px",
   },
   breakpoints: {

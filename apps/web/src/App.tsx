@@ -431,7 +431,7 @@ export function App() {
               initial={reducedMotion ? undefined : { opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, y: -10 }}
-              className="border-t border-[#00E5FF]/25 bg-[#04070D]/95 p-4 backdrop-blur-xl"
+              className="border-t border-[#CBE0F4]/20 bg-[#000000]/95 p-4 backdrop-blur-xl"
             >
               <div className="mx-auto grid max-w-[1640px] grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
@@ -440,19 +440,19 @@ export function App() {
                     <button
                       type="button"
                       onClick={clearNotifications}
-                      className="font-mono-tech text-[10px] text-[#8DA6B8] hover:text-white"
+                      className="font-mono-tech text-[10px] text-[#94B8D4] hover:text-white"
                     >
                       CLEAR
                     </button>
                   </div>
                   <div className="max-h-48 space-y-1.5 overflow-y-auto">
                     {notifications.length === 0 ? (
-                      <p className="font-mono-tech text-[11px] text-[#6D93A8]">No live alerts or notifications yet.</p>
+                      <p className="font-mono-tech text-[11px] text-[#64748B]">No live alerts or notifications yet.</p>
                     ) : (
                       notifications.map((n) => (
-                        <div key={n.id} className="rounded border border-[#00E5FF]/20 bg-[#08101C] p-2 text-xs">
-                          <div className="font-semibold text-[#EAF7FF]">{n.title}</div>
-                          <div className="font-mono-tech text-[10px] text-[#8DA6B8]">{n.detail}</div>
+                        <div key={n.id} className="rounded border border-[#CBE0F4]/20 bg-[#030812] p-2 text-xs">
+                          <div className="font-semibold text-white">{n.title}</div>
+                          <div className="font-mono-tech text-[10px] text-[#94B8D4]">{n.detail}</div>
                         </div>
                       ))
                     )}
@@ -462,15 +462,15 @@ export function App() {
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="font-hud text-xs text-[#FFB020]">REALTIME EVENT STREAM ({realtimeEvents.length})</span>
-                    <button type="button" onClick={() => setNotifOpen(false)} className="text-[#8DA6B8] hover:text-white">
+                    <button type="button" onClick={() => setNotifOpen(false)} className="text-[#94B8D4] hover:text-white">
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                   <div className="max-h-48 space-y-1 overflow-y-auto">
                     {realtimeEvents.slice(0, 12).map((ev) => (
-                      <div key={ev.event_id} className="font-mono-tech flex justify-between rounded border border-[#00E5FF]/15 bg-[#08101C]/80 px-2 py-1 text-[10px]">
+                      <div key={ev.event_id} className="font-mono-tech flex justify-between rounded border border-[#CBE0F4]/15 bg-[#030812]/90 px-2 py-1 text-[10px]">
                         <span className="text-[#00E5FF]">{ev.event}</span>
-                        <span className="text-[#6D93A8]">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+                        <span className="text-[#64748B]">{new Date(ev.timestamp).toLocaleTimeString()}</span>
                       </div>
                     ))}
                   </div>
@@ -487,12 +487,12 @@ export function App() {
               initial={reducedMotion ? undefined : { opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-              className="border-t border-[#00E5FF]/25 bg-[#04070D]/95 p-4 backdrop-blur-xl"
+              className="border-t border-[#CBE0F4]/20 bg-[#000000]/95 p-4 backdrop-blur-xl"
             >
               <div className="mx-auto max-w-[1640px]">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="font-hud text-xs tracking-widest text-[#00E5FF]">20 COMMAND MODULES</span>
-                  <button type="button" onClick={() => setDrawerOpen(false)} className="text-[#7DA7BE] hover:text-white">
+                  <span className="font-hud text-xs tracking-widest text-white">20 COMMAND MODULES</span>
+                  <button type="button" onClick={() => setDrawerOpen(false)} className="text-[#94B8D4] hover:text-white">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -507,8 +507,8 @@ export function App() {
                         onClick={() => navigateTo(m.id)}
                         className={`flex items-center gap-2 rounded border px-3 py-2 text-left text-xs transition ${
                           active
-                            ? "border-[#00E5FF] bg-[#00E5FF]/20 text-white"
-                            : "border-[#00E5FF]/20 bg-[#08101C]/85 text-[#9CC7DB] hover:border-[#00E5FF]/60 hover:text-white"
+                            ? "border-[#00E5FF] bg-[#2563EB]/25 text-white"
+                            : "border-[#CBE0F4]/20 bg-[#030812] text-[#94B8D4] hover:border-[#00E5FF]/60 hover:text-white"
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0 text-[#00E5FF]" />

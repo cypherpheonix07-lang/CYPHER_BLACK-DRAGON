@@ -268,17 +268,19 @@ export function AuthPortal({ mode, lockReason, graceCountdown, userEmail, onAuth
             badge={cameraActive ? "CAMERA LIVE" : "PAUSED"}
             accent={mode === "locked" ? "crimson" : "cyan"}
           >
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#00E5FF]/25 bg-[#02050A]">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#CBE0F4]/25 bg-[#000000]">
               <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover opacity-90" />
-              {/* Reticle overlay */}
+              {/* Orbital Crosshair Reticle overlay */}
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-44 w-44 rounded-full border-2 border-dashed border-[#00E5FF]/55 shadow-[0_0_25px_rgba(0,229,255,0.2)]" />
-                <div className="absolute h-52 w-52 rounded-full border border-[#FFB020]/30" />
+                <div className="h-44 w-44 rounded-full border-2 border-dashed border-[#00E5FF]/55 shadow-[0_0_24px_rgba(37,99,235,0.28)]" />
+                <div className="absolute h-52 w-52 rounded-full border border-[#CBE0F4]/30" />
+                <div className="absolute h-px w-56 bg-[#CBE0F4]/20" />
+                <div className="absolute h-56 w-px bg-[#CBE0F4]/20" />
               </div>
               {!cameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#04070D]/80 p-4 text-center">
-                  <Camera className="h-8 w-8 text-[#00E5FF]/70" />
-                  <p className="font-mono-tech text-xs text-[#8AB6CB]">{cameraStatus}</p>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#02050A]/85 p-4 text-center">
+                  <Camera className="h-8 w-8 text-[#00E5FF]/80" />
+                  <p className="font-mono-tech text-xs text-[#94B8D4]">{cameraStatus}</p>
                 </div>
               )}
             </div>
@@ -287,7 +289,7 @@ export function AuthPortal({ mode, lockReason, graceCountdown, userEmail, onAuth
               <button
                 type="button"
                 onClick={toggleCamera}
-                className="font-mono-tech flex-1 rounded border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-3 py-2 text-xs text-[#00E5FF] transition hover:bg-[#00E5FF]/20"
+                className="font-mono-tech flex-1 rounded border border-[#CBE0F4]/35 bg-[#2563EB]/20 px-3 py-2 text-xs text-white transition hover:border-[#00E5FF] hover:bg-[#00E5FF]/20"
               >
                 {cameraActive ? "PAUSE CAMERA" : "ENABLE CAMERA PREVIEW"}
               </button>
@@ -440,7 +442,7 @@ export function AuthPortal({ mode, lockReason, graceCountdown, userEmail, onAuth
               <button
                 type="submit"
                 disabled={busy}
-                className="font-hud flex w-full items-center justify-center gap-2 rounded border border-[#00E5FF]/70 bg-[#00E5FF]/20 px-4 py-2.5 text-xs font-semibold tracking-widest text-[#00E5FF] uppercase transition hover:bg-[#00E5FF]/30 disabled:opacity-50"
+                className="font-hud flex w-full items-center justify-center gap-2 rounded border border-[#00E5FF]/70 bg-[#2563EB]/25 px-4 py-2.5 text-xs font-semibold tracking-widest text-white uppercase transition hover:bg-[#00E5FF]/25 disabled:opacity-50"
               >
                 {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
                 {mode === "locked"
@@ -454,12 +456,12 @@ export function AuthPortal({ mode, lockReason, graceCountdown, userEmail, onAuth
             </form>
 
             {mode === "login" && tab === "login" && (
-              <div className="mt-3 border-t border-[#00E5FF]/15 pt-3">
+              <div className="mt-3 border-t border-[#CBE0F4]/15 pt-3">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handlePasskeyLogin}
-                  className="font-mono-tech flex w-full items-center justify-center gap-2 rounded border border-[#FFB020]/50 bg-[#FF5500]/10 px-3 py-2 text-xs text-[#FFB020] transition hover:bg-[#FF5500]/20"
+                  className="font-mono-tech flex w-full items-center justify-center gap-2 rounded border border-[#CBE0F4]/35 bg-[#030A16] px-3 py-2 text-xs text-[#BAE6FD] transition hover:border-[#00E5FF] hover:text-white"
                 >
                   <Fingerprint className="h-4 w-4" />
                   SIGN IN WITH PASSKEY / WINDOWS HELLO

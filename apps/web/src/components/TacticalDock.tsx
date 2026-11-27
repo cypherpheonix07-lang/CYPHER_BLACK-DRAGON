@@ -78,7 +78,7 @@ export function TacticalDock({ activeModule, onSelect, drawerOpen, onToggleDrawe
     <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3">
       <nav
         aria-label="Bottom Tactical Dock"
-        className="hud-glass pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-md px-2.5 py-1.5 shadow-[0_8px_36px_rgba(0,229,255,0.14)]"
+        className="hud-glass hud-chamfer pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto px-3 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.92)]"
       >
         {dockItems.map((item) => {
           const Icon = item.icon;
@@ -90,26 +90,26 @@ export function TacticalDock({ activeModule, onSelect, drawerOpen, onToggleDrawe
               onClick={() => onSelect(item.id)}
               className={`group relative flex flex-col items-center gap-0.5 rounded px-2.5 py-1.5 transition ${
                 active
-                  ? "bg-[#00E5FF]/15 text-[#00E5FF]"
-                  : "text-[#84ADC2] hover:bg-[#00E5FF]/10 hover:text-white"
+                  ? "bg-[#2563EB]/25 text-white"
+                  : "text-[#94B8D4] hover:bg-[#CBE0F4]/10 hover:text-white"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className={`h-4 w-4 ${active ? "text-[#00E5FF]" : ""}`} />
               <span className="font-mono-tech text-[9px] tracking-wider uppercase">{item.shortLabel}</span>
               {active && (
-                <span className="absolute right-1.5 bottom-0 left-1.5 h-[2px] rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]" />
+                <span className="absolute right-1.5 bottom-0 left-1.5 h-[2px] rounded-full bg-[#00E5FF] shadow-[0_0_10px_#00E5FF]" />
               )}
             </button>
           );
         })}
 
-        <div className="mx-1 h-7 w-px bg-[#00E5FF]/20" />
+        <div className="mx-1 h-7 w-px bg-[#CBE0F4]/20" />
 
         <button
           type="button"
           onClick={onToggleDrawer}
           className={`flex flex-col items-center gap-0.5 rounded px-2.5 py-1.5 transition ${
-            drawerOpen ? "bg-[#FF5500]/20 text-[#FFB020]" : "text-[#84ADC2] hover:text-[#00E5FF]"
+            drawerOpen ? "bg-[#2563EB]/30 text-[#00E5FF]" : "text-[#94B8D4] hover:text-[#00E5FF]"
           }`}
         >
           <LayoutGrid className="h-4 w-4" />
