@@ -2,7 +2,11 @@ export type ModuleId =
   | "command-centre"
   | "ai-assistant"
   | "ai-models"
+  | "api-testing-lab"
   | "agents"
+  | "github-explorer"
+  | "repo-engineering-lab"
+  | "projects"
   | "voice"
   | "gestures"
   | "face-recognition"
@@ -17,6 +21,7 @@ export type ModuleId =
   | "files"
   | "browser"
   | "activity"
+  | "live-console"
   | "analytics"
   | "settings";
 
@@ -29,6 +34,50 @@ export type CoreVisualState =
   | "EXECUTING"
   | "WARNING"
   | "LOCKED";
+
+export type ProviderConnectionState =
+  | "connected"
+  | "checking"
+  | "disconnected"
+  | "authentication_failed"
+  | "rate_limited"
+  | "quota_exhausted"
+  | "not_configured"
+  | "unknown";
+
+export interface ProviderHealthSnapshot {
+  slug: string;
+  display_name: string;
+  state: ProviderConnectionState;
+  configured: boolean;
+  key_source: string;
+  masked_key?: string | null;
+  last_verified_at?: string | null;
+  last_latency_ms?: number | null;
+  last_http_status?: number | null;
+  last_error_category?: string;
+  last_message: string;
+  discovered_models_count?: number;
+  extra?: Record<string, unknown>;
+}
+
+export interface ProviderTestRunRecord {
+  id: string;
+  provider_slug: string;
+  model_identifier: string | null;
+  test_kind: string;
+  prompt_preview: string;
+  status: string;
+  provider_state: string;
+  error_category: string;
+  http_status: number | null;
+  latency_ms: number;
+  tokens_in: number;
+  tokens_out: number;
+  response_preview: string;
+  error_message: string | null;
+  created_at: string;
+}
 
 export interface UserProfileInfo {
   id: string;

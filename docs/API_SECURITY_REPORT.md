@@ -1,0 +1,9 @@
+# API Security & Credential Handling Report
+
+## 1. Security Boundaries Enforced
+- **Zero Client-Side Secret Exposure:** API keys (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, user-supplied test keys) are never compiled into `apps/web/dist`, never placed in `localStorage` or URL query parameters, and never echoed in API responses or logs.
+- **Transient vs. Persisted Testing:** Users can supply an API key in a POST body for temporary one-off testing (`persist: false`) where the key lives strictly in request memory and is discarded immediately upon response. Persisted keys (`persist: true` or `PUT /api/v1/ai/providers/{slug}`) are encrypted with `AES-256-GCM` (`FieldCipher`) using an external master key (`AETHER_MASTER_KEY` or `data/.aether_secrets.json`) bound with per-provider AAD (`provider:<slug>`).
+- **Redacted Error & Exception Sanitization:** Every exception handler runs through `sanitize_error_message()`, scrubbing `sk-*`, `AIza*`, `ghp_*`, `github_pat_*`, `Bearer *`, and URL `key=` query strings before writing to `ProviderTestRun`, HTTP JSON errors, audit logs, or WebSocket notifications.
+- **Secret Leak & Hygiene Enforcement:** `scripts/verify_ci_checks.py --ci --check-dist` scans both tracked files and built JS bundles for OpenAI/Anthropic/Google/GitHub key patterns, forbids `.env` tracking, blocks `dangerouslySetInnerHTML`, and verifies SHA-pinned GitHub Actions.
+- **Authentication & Rate Limiting:** All `/api/v1/providers/*` and `/api/v1/github/*` routes require an authenticated unlocked operator session and bounded sliding-window rate limits.
+- **Read-Only External Repository Safety:** GitHub repository inspection reads only HTTP JSON API payloads with strict timeouts; no `git clone`, `npm install`, `pip install`, or arbitrary script execution is ever triggered automatically.

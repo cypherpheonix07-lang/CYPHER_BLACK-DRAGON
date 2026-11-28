@@ -10,7 +10,7 @@ import { LazySystemTelemetryScene } from "../three";
 import type { LiveTelemetry, SystemCapabilities, UserProfileInfo } from "../types/aether";
 
 export function AutomationStudioView({ onLockedError }: { onLockedError: (r: string) => void }) {
-  const [autos, setAutos] = useState<Array<{ id: string; name: string; description: string; trigger_type: string; actions: unknown[]; requires_approval: boolean }>>([]);
+  const [autos, setAutos] = useState<Array<{ id: string; name: string; description: string; is_enabled?: boolean; trigger_type: string; actions: unknown[]; requires_approval: boolean }>>([]);
   const [execs, setExecs] = useState<Array<{ id: string; status: string; step_logs: Array<Record<string, unknown>>; started_at: string }>>([]);
   const [name, setName] = useState("");
   const [triggerType, setTriggerType] = useState("manual");
@@ -51,7 +51,16 @@ export function AutomationStudioView({ onLockedError }: { onLockedError: (r: str
     await load();
   };
 
-  const delAuto = async (id: string) => {
+  const toggleEnabled = async (id: string, currentEnabled: boolean) => {
+    await apiRequest(`/api/v1/automations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_enabled: !currentEnabled }),
+    }, onLockedError);
+    await load();
+  };
+
+  const delAuto = async (id: string, autoName: string) => {
+    if (!window.confirm(`Delete workflow "${autoName}"?`)) return;
     await apiRequest(`/api/v1/automations/${id}`, { method: "DELETE" }, onLockedError);
     await load();
   };
@@ -91,14 +100,23 @@ export function AutomationStudioView({ onLockedError }: { onLockedError: (r: str
               autos.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#00E5FF]/20 bg-[#04070D]/85 p-2.5 text-xs">
                   <div>
-                    <div className="font-semibold text-white"><Workflow className="mr-1.5 inline h-3.5 w-3.5 text-[#00E5FF]" />{a.name}</div>
+                    <div className="font-semibold text-white">
+                      <Workflow className="mr-1.5 inline h-3.5 w-3.5 text-[#00D9F5]" />
+                      {a.name}{" "}
+                      <span className={`font-mono-tech ml-1 text-[9px] ${a.is_enabled === false ? "text-[#F3B34C]" : "text-[#23D99A]"}`}>
+                        ({a.is_enabled === false ? "PAUSED" : "ACTIVE"})
+                      </span>
+                    </div>
                     <div className="font-mono-tech text-[10px] text-[#7DA7BE]">TRIGGER: {a.trigger_type} · APPROVAL: {a.requires_approval ? "YES" : "NO"}</div>
                   </div>
                   <div className="flex gap-1.5">
+                    <button type="button" onClick={() => toggleEnabled(a.id, a.is_enabled !== false)} className="font-mono-tech rounded border border-[#263944] px-2 py-1 text-[10px] text-[#8BA4B3] hover:text-white">
+                      {a.is_enabled === false ? "RESUME" : "PAUSE"}
+                    </button>
                     <button type="button" onClick={() => runAuto(a.id, true)} className="font-mono-tech inline-flex items-center gap-1 rounded border border-[#00FFA3]/50 bg-[#00FFA3]/15 px-2.5 py-1 text-[10px] text-[#00FFA3]">
                       <Play className="h-3 w-3" /> RUN
                     </button>
-                    <button type="button" onClick={() => delAuto(a.id)} className="rounded border border-[#FF2A2A]/40 px-2 py-1 text-[#FF8A8A]">
+                    <button type="button" aria-label={`Delete automation ${a.name}`} onClick={() => delAuto(a.id, a.name)} className="rounded border border-[#FF2A2A]/40 px-2 py-1 text-[#FF8A8A]">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -389,7 +407,7 @@ export function SettingsAdminView({
   onUpdateUiSettings: (patch: { perspective_3d?: boolean; reduced_motion?: boolean; performance_mode?: boolean; display_name?: string; callsign?: string }) => Promise<void>;
   onLockedError: (r: string) => void;
 }) {
-  const { qualityTierOverride, setQualityTierOverride } = useHudStore();
+  const { qualityTierOverride, setQualityTierOverride, clock24h, setClock24h, accentColor, setAccentColor } = useHudStore();
   const [displayName, setDisplayName] = useState(user.display_name);
   const [callsign, setCallsign] = useState(user.callsign);
   const [pairInfo, setPairInfo] = useState<{ device_id: string; pair_token: string } | null>(null);
@@ -485,6 +503,22 @@ export function SettingsAdminView({
             <span>Low-GPU Performance Mode (Disables 3D Particles)</span>
             <input type="checkbox" checked={performanceMode} onChange={(e) => onUpdateUiSettings({ performance_mode: e.target.checked })} />
           </label>
+          <label className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5">
+            <span>24-Hour Digital Clock Format</span>
+            <input type="checkbox" checked={clock24h} onChange={(e) => setClock24h(e.target.checked)} />
+          </label>
+          <div className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5">
+            <span>HUD Illumination Accent</span>
+            <select
+              value={accentColor}
+              onChange={(e) => setAccentColor(e.target.value)}
+              className="font-mono-tech rounded border border-[#00E5FF]/30 bg-[#08101C] px-2 py-1 text-[11px] text-[#00D9F5]"
+            >
+              <option value="#00D9F5">Arc Cyan (#00D9F5)</option>
+              <option value="#168BFF">Electric Blue (#168BFF)</option>
+              <option value="#00B9C7">Teal Matrix (#00B9C7)</option>
+            </select>
+          </div>
           <button type="submit" className="font-hud w-full rounded border border-[#00E5FF]/70 bg-[#00E5FF]/20 py-2 text-[#00E5FF]">SAVE HUD PREFERENCES</button>
           {status && <p className="text-xs text-[#00FFA3]">{status}</p>}
         </form>

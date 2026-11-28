@@ -467,6 +467,25 @@ async def run_automation(
     return {"execution_id": ex.id, "status": ex.status, "step_logs": ex.step_logs, "error": ex.error_message}
 
 
+class AutomationToggleRequest(BaseModel):
+    is_enabled: bool
+
+
+@router.patch("/automations/{automation_id}")
+async def toggle_automation(
+    automation_id: str,
+    body: AutomationToggleRequest,
+    ctx: AuthContext = Depends(require_unlocked_session),
+    db: AsyncSession = Depends(get_db_session),
+) -> Dict[str, Any]:
+    auto = await db.get(Automation, automation_id)
+    if auto is None or auto.user_id != ctx.user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found")
+    auto.is_enabled = body.is_enabled
+    await db.commit()
+    return {"id": auto.id, "is_enabled": auto.is_enabled}
+
+
 @router.delete("/automations/{automation_id}")
 async def delete_automation(
     automation_id: str,

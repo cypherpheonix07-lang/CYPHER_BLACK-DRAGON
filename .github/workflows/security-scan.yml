@@ -1,0 +1,42 @@
+name: AETHER Security & Secret Scan
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-and-boundary-scan:
+    name: Secret Leak, SHA Pinning & Security Boundary Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@5043d30437de73e5e7500b5c41676e0c30aa54f2
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python test tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Static secret scan & workflow pin audit
+        run: python scripts/verify_ci_checks.py --ci
+
+      - name: Execute SSRF, Auth, Encryption & Companion security tests
+        env:
+          AETHER_ENV: test
+        run: pytest tests/security/test_security_boundaries.py tests/unit/test_crypto_and_sentinel.py -v

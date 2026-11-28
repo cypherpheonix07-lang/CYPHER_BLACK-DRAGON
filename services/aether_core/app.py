@@ -19,6 +19,7 @@ from services.aether_core.api.auth_router import router as auth_router
 from services.aether_core.api.ecosystem_router import router as ecosystem_router
 from services.aether_core.api.intelligence_router import router as intelligence_router
 from services.aether_core.api.multimodal_router import router as multimodal_router
+from services.aether_core.api.providers_router import router as providers_router
 from services.aether_core.api.python_first_router import router as python_first_router
 from services.aether_core.api.sentinel_router import router as sentinel_router
 from services.aether_core.api.ws import router as ws_router
@@ -108,6 +109,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
                 "openai_key_set": bool(cfg.openai_api_key),
                 "gemini_key_set": bool(cfg.gemini_api_key),
                 "anthropic_key_set": bool(cfg.anthropic_api_key),
+                "github_token_set": bool(cfg.github_token),
                 "google_oauth_set": bool(cfg.google_client_id and cfg.google_client_secret),
                 "home_assistant_set": bool(cfg.home_assistant_url and cfg.home_assistant_token),
                 "mqtt_set": bool(cfg.mqtt_broker_host),
@@ -121,6 +123,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     app.include_router(sentinel_router)
     app.include_router(multimodal_router)
     app.include_router(intelligence_router)
+    app.include_router(providers_router)
     app.include_router(ecosystem_router)
     app.include_router(python_first_router)
     app.include_router(ws_router)

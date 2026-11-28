@@ -5,8 +5,8 @@ import { ALL_MODULES, TacticalDock } from "./components/TacticalDock";
 import { useHudStore } from "./stores/hudStore";
 
 describe("AETHER Spatial HUD Components", () => {
-  it("renders all 20 navigation modules in registry", () => {
-    expect(ALL_MODULES).toHaveLength(20);
+  it("renders all 25 registered navigation modules", () => {
+    expect(ALL_MODULES).toHaveLength(25);
   });
 
   it("renders AetherCore telemetry state accurately", () => {
@@ -39,7 +39,7 @@ describe("AETHER Spatial HUD Components", () => {
     expect(screen.getByText("Home")).toBeTruthy();
     expect(screen.getByText("Voice")).toBeTruthy();
     expect(screen.getByText("Security")).toBeTruthy();
-    expect(screen.getByText("All 20")).toBeTruthy();
+    expect(screen.getByText("All 25")).toBeTruthy();
   });
 
   it("updates Zustand HUD state cleanly", () => {

@@ -28,6 +28,10 @@ export type AetherEventName =
   | "automation.execution.started"
   | "automation.execution.completed"
   | "automation.execution.failed"
+  | "provider.health.updated"
+  | "provider.test.started"
+  | "provider.test.completed"
+  | "github.search.completed"
   | "notification.created"
   | "worker.health.updated";
 
@@ -61,6 +65,10 @@ export const VALID_EVENT_NAMES = new Set<string>([
   "automation.execution.started",
   "automation.execution.completed",
   "automation.execution.failed",
+  "provider.health.updated",
+  "provider.test.started",
+  "provider.test.completed",
+  "github.search.completed",
   "notification.created",
   "worker.health.updated",
 ]);
@@ -116,11 +124,22 @@ export function parseIncomingWsMessage(raw: string): RealtimeEnvelope[] {
     ];
   }
 
-  // Normalize backend channel frames (telemetry_tick, security_tick, system_tick, etc.)
+  // Normalize backend channel frames and ws_hub.broadcast_user envelopes
   const type = typeof parsed.type === "string" ? parsed.type : "";
   const payload = (parsed.payload as Record<string, unknown>) || {};
   const now = Date.now();
   const events: RealtimeEnvelope[] = [];
+
+  if (type && VALID_EVENT_NAMES.has(type)) {
+    events.push({
+      event_id: `${type}:${now}:${Math.random().toString(36).slice(2, 6)}`,
+      event: type as AetherEventName,
+      timestamp: now,
+      source: "aether-hub",
+      payload,
+    });
+    return events;
+  }
 
   if (type === "telemetry_tick" || type === "system_tick" || type === "security_tick") {
     if (payload.telemetry) {

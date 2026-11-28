@@ -276,14 +276,14 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     );
   });
 
-  it("renders orbital 3-blade CommandCentre layout and AetherCore interactive compass", async () => {
+  it("renders CommandCentre layout, ReactorCore radial segments, and RadialLauncher controls", async () => {
     const onNavigate = vi.fn();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ devices: [], notes: [], integrations: [] }),
+        json: async () => ({ devices: [], notes: [], integrations: [], providers: [] }),
       })
     );
 
@@ -318,16 +318,14 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
               percent: 42,
             },
           ],
-          removable_drives: [
-            { device: "E:", mountpoint: "E:\\", status: "USB", total_gb: 64, percent: 68 },
-          ],
+          removable_drives: [],
           battery: null,
           top_processes: [],
         }}
         sentinel={null}
         capabilities={{
           platform: "Windows",
-          providers: { openai: true, gemini: false },
+          providers: { openai_key_set: false, gemini_key_set: false },
           audio: { python_mic_available: true, local_tts_available: true, offline_stt_note: "ok" },
           simulated_devices_enabled: true,
           sentinel_default_grace_seconds: 10,
@@ -342,15 +340,19 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
       />
     );
 
-    expect(screen.getByLabelText("AETHER Orbital Precision Compass Core")).toBeTruthy();
-    expect(screen.getByText("SYSTEM DIAGNOSTICS")).toBeTruthy();
-    expect(screen.getByText("DISK STATUS")).toBeTruthy();
-    expect(screen.getByText("USB STORAGE INFO")).toBeTruthy();
-    expect(screen.getByText(/\(E:\\\) USB/)).toBeTruthy();
+    expect(screen.getByLabelText("AETHER Multi-Ring Circular Reactor")).toBeTruthy();
+    expect(screen.getByText("NETWORK & BACKEND BUS")).toBeTruthy();
+    expect(screen.getByText("AI & GITHUB STATUS")).toBeTruthy();
+    expect(screen.getByText("RESOURCE TELEMETRY")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Quick open Agent Command/i }));
+      fireEvent.click(screen.getByRole("button", { name: /RADIAL LAUNCHER/i }));
     });
-    expect(onNavigate).toHaveBeenCalledWith("agents");
+    expect(screen.getByRole("menuitem", { name: /Launch GitHub Explorer/i })).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Reactor segment: API Testing Lab/i }));
+    });
+    expect(onNavigate).toHaveBeenCalledWith("api-testing-lab");
   });
 });

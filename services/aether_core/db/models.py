@@ -485,4 +485,59 @@ class WebAuthnChallenge(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class ProviderTestRun(Base):
+    __tablename__ = "provider_test_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    provider_slug: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    model_identifier: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    test_kind: Mapped[str] = mapped_column(String(32), default="generate")  # validate | generate | models | github_probe | suite
+    prompt_preview: Mapped[str] = mapped_column(String(240), default="")
+    status: Mapped[str] = mapped_column(String(24), default="passed")  # passed | failed | cancelled
+    provider_state: Mapped[str] = mapped_column(String(32), default="unknown")
+    error_category: Mapped[str] = mapped_column(String(32), default="none")
+    http_status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    response_preview: Mapped[str] = mapped_column(Text, default="")
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
+
+
+class GitHubRepoBookmark(Base):
+    __tablename__ = "github_repo_bookmarks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    full_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    html_url: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(64), default="Unknown")
+    stars: Mapped[int] = mapped_column(Integer, default=0)
+    forks: Mapped[int] = mapped_column(Integer, default=0)
+    license_spdx: Mapped[str] = mapped_column(String(64), default="Unknown")
+    topics_json: Mapped[List[str]] = mapped_column(JSON, default=list)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    assessment_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class ProjectWorkspaceItem(Base):
+    __tablename__ = "project_workspace_items"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(140), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(32), default="active")  # active | planning | paused | archived
+    progress_pct: Mapped[int] = mapped_column(Integer, default=0)
+    build_status: Mapped[str] = mapped_column(String(32), default="unknown")  # passing | failing | unknown
+    repo_full_name: Mapped[Optional[str]] = mapped_column(String(180), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
 Index("ix_memory_user_type", MemoryEntry.user_id, MemoryEntry.memory_type)

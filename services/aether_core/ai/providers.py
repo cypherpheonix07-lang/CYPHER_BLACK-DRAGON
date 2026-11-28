@@ -161,8 +161,9 @@ async def call_gemini(
         )
         lat = round((time.perf_counter() - t0) * 1000, 1)
         text = resp.text or ""
-        tin = estimate_tokens(system_prompt + prompt_text)
-        tout = estimate_tokens(text)
+        usage = getattr(resp, "usage_metadata", None)
+        tin = int(getattr(usage, "prompt_token_count", 0) or 0) if usage else estimate_tokens(system_prompt + prompt_text)
+        tout = int(getattr(usage, "candidates_token_count", 0) or 0) if usage else estimate_tokens(text)
         return ProviderResponse(
             content=text,
             provider_slug="gemini",

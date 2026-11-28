@@ -2,33 +2,39 @@
 
 @layer base {
   :root {
-    --aether-bg: #000000;
-    --aether-cyan: #00e5ff;
-    --aether-cobalt: #2563eb;
-    --aether-silver: rgba(203, 224, 244, 0.35);
-    --aether-amber: #ff5500;
-    --aether-gold: #ffb020;
-    --aether-crimson: #ff2a2a;
-    --aether-surface: rgba(4, 9, 16, 0.84);
-    --aether-border: rgba(186, 222, 248, 0.22);
+    --aether-bg: #05080d;
+    --aether-bg-secondary: #090f16;
+    --aether-panel: #101820;
+    --aether-elevated: #151f29;
+    --aether-cyan: #00d9f5;
+    --aether-blue: #168bff;
+    --aether-teal: #00b9c7;
+    --aether-text: #eaf7fc;
+    --aether-text-secondary: #8ba4b3;
+    --aether-text-muted: #506471;
+    --aether-border: #263944;
+    --aether-success: #23d99a;
+    --aether-warning: #f3b34c;
+    --aether-critical: #ff515b;
+    --aether-accent: #00d9f5;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(0, 229, 255, 0.32) rgba(0, 0, 0, 0.9);
+    scrollbar-color: rgba(0, 217, 245, 0.32) rgba(5, 8, 13, 0.95);
   }
 
   body {
     margin: 0;
-    background-color: #000000;
-    color: #f0f8ff;
+    background-color: #05080d;
+    color: #eaf7fc;
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
 }
 
 .font-hud {
-  font-family: "Orbitron", "JetBrains Mono", sans-serif;
+  font-family: "Space Grotesk", "Orbitron", sans-serif;
 }
 
 .font-mono-tech {
@@ -36,65 +42,66 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Deep-space pure black backdrop with restrained orbital vignette and faint calibration hairlines */
+/* Dark-graphite widescreen HUD grid inspired by primary reference */
 .hud-micro-grid {
-  background-color: #000000;
+  background-color: #05080d;
   background-image:
-    radial-gradient(circle at 52% 46%, rgba(0, 229, 255, 0.06) 0%, rgba(15, 36, 68, 0.04) 36%, rgba(0, 0, 0, 0) 64%),
-    linear-gradient(to right, rgba(186, 222, 248, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(186, 222, 248, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    radial-gradient(circle at 49% 46%, rgba(0, 217, 245, 0.08) 0%, rgba(22, 139, 255, 0.04) 34%, rgba(5, 8, 13, 0.96) 72%),
+    linear-gradient(to right, rgba(38, 57, 68, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 57, 68, 0.24) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
 }
 
 .hud-glass {
-  background: linear-gradient(155deg, rgba(6, 12, 22, 0.88), rgba(2, 5, 10, 0.94));
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(186, 222, 248, 0.22);
+  background: linear-gradient(155deg, rgba(16, 24, 32, 0.9), rgba(9, 15, 22, 0.94));
+  backdrop-filter: blur(10px);
+  border: 1px solid #263944;
   box-shadow:
-    inset 0 0 22px rgba(0, 229, 255, 0.04),
-    0 14px 40px rgba(0, 0, 0, 0.85);
+    inset 0 0 18px rgba(0, 217, 245, 0.04),
+    0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.hud-elevated {
+  background: linear-gradient(155deg, rgba(21, 31, 41, 0.94), rgba(16, 24, 32, 0.96));
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 217, 245, 0.3);
+  box-shadow:
+    inset 0 0 22px rgba(22, 139, 255, 0.07),
+    0 14px 36px rgba(0, 0, 0, 0.72);
 }
 
 .hud-glass-amber {
-  background: linear-gradient(155deg, rgba(18, 12, 8, 0.86), rgba(4, 6, 10, 0.94));
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 176, 32, 0.34);
-  box-shadow: inset 0 0 20px rgba(255, 85, 0, 0.06), 0 14px 36px rgba(0, 0, 0, 0.85);
+  background: linear-gradient(155deg, rgba(28, 22, 14, 0.9), rgba(16, 20, 26, 0.94));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(243, 179, 76, 0.36);
+  box-shadow: inset 0 0 18px rgba(243, 179, 76, 0.06), 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
 .hud-chamfer {
   clip-path: polygon(
-    14px 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% calc(100% - 14px),
-    calc(100% - 14px) 100%,
-    14px 100%,
-    0 calc(100% - 14px),
-    0 14px
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
   );
 }
 
-.hud-blade-diag {
-  clip-path: polygon(18px 0, 100% 6px, calc(100% - 8px) calc(100% - 16px), 10px 100%, 0 calc(100% - 22px), 0 20px);
-}
-
-.hud-blade-disk {
-  clip-path: polygon(0 10px, calc(100% - 14px) 0, 100% 14px, calc(100% - 16px) 100%, 16px calc(100% - 6px), 0 calc(100% - 18px));
-}
-
-.hud-blade-usb {
-  clip-path: polygon(16px 0, 100% 10px, 100% calc(100% - 16px), calc(100% - 14px) 100%, 0 calc(100% - 12px), 8px 14px);
-}
-
 .hud-slant-tab {
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 10px 100%);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.hud-slant-left {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
 }
 
 .hud-ruler-x {
   background-image: repeating-linear-gradient(
     to right,
-    rgba(226, 238, 250, 0.48) 0 1px,
+    rgba(139, 164, 179, 0.5) 0 1px,
     transparent 1px 7px
   );
 }
@@ -102,7 +109,7 @@
 .hud-ruler-y {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(226, 238, 250, 0.45) 0 1px,
+    rgba(139, 164, 179, 0.5) 0 1px,
     transparent 1px 6px
   );
 }
@@ -112,36 +119,18 @@
 }
 
 .wing-left-3d {
-  transform: rotateY(10deg) translateZ(0);
+  transform: rotateY(8deg) translateZ(0);
   transform-origin: left center;
 }
 
 .wing-right-3d {
-  transform: rotateY(-10deg) translateZ(0);
+  transform: rotateY(-8deg) translateZ(0);
   transform-origin: right center;
-}
-
-.blade-diag-tilt {
-  transform: rotateY(11deg) rotateZ(-4.5deg);
-  transform-origin: right center;
-}
-
-.blade-disk-tilt {
-  transform: rotateY(10deg) rotateZ(4.5deg);
-  transform-origin: top right;
-}
-
-.blade-usb-tilt {
-  transform: rotateY(-11deg) rotateZ(-5.5deg);
-  transform-origin: top left;
 }
 
 @media (max-width: 1279px) {
   .wing-left-3d,
-  .wing-right-3d,
-  .blade-diag-tilt,
-  .blade-disk-tilt,
-  .blade-usb-tilt {
+  .wing-right-3d {
     transform: none;
   }
 }
@@ -157,11 +146,11 @@
 }
 
 .spin-slow {
-  animation: hudSpinSlow 36s linear infinite;
+  animation: hudSpinSlow 38s linear infinite;
 }
 
 .spin-rev {
-  animation: hudSpinRev 24s linear infinite;
+  animation: hudSpinRev 26s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

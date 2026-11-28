@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, ChevronDown, Lock, LogOut, Menu, Shield, X } from "lucide-react";
+import { X } from "lucide-react";
 import { parseModuleFromHash, syncHashToModule } from "./app/router";
 import { AuthPortal } from "./components/AuthPortal";
+import { CommandPalette, NotificationCenter } from "./components/console/SystemConsolePrimitives";
+import { TopNavigation } from "./components/navigation/TopNavigation";
 import { ParticleBackground } from "./components/ParticleBackground";
 import { SidebarNav } from "./components/SidebarNav";
-import { DataFreshnessBadge } from "./components/status/DataFreshnessBadge";
 import { ALL_MODULES, TacticalDock } from "./components/TacticalDock";
 import { CommandCentreView } from "./modules/CommandCentreView";
 import {
@@ -18,19 +19,23 @@ import {
 import {
   AgentCommandView,
   AiAssistantView,
-  AiModelControlView,
   PersonalMemoryView,
 } from "./modules/IntelligenceModules";
 import { GestureIntelligenceView, VoiceIntelligenceView } from "./modules/MultimodalModules";
 import {
   ActivityTimelineView,
-  AnalyticsDiagnosticsView,
   AutomationStudioView,
   BrowserControlView,
   FileIntelligenceView,
   SettingsAdminView,
 } from "./modules/OperationsModules";
 import { FaceRecognitionView, SecuritySentinelView } from "./modules/SentinelModules";
+import { AiProvidersPage } from "./pages/AiProvidersPage";
+import { ApiTestingLabPage } from "./pages/ApiTestingLabPage";
+import { GitHubExplorerPage } from "./pages/GitHubExplorerPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
+import { RepositoryEngineeringLabPage } from "./pages/RepositoryEngineeringLabPage";
+import { LiveConsolePage, SystemMonitorPage } from "./pages/SystemAndConsolePages";
 import { apiRequest, getStoredToken, setStoredToken } from "./services/api";
 import { realtimeManager } from "./services/realtime/connectionManager";
 import { useHudStore } from "./stores/hudStore";
@@ -38,6 +43,7 @@ import { SceneTransition } from "./three";
 import type {
   LiveTelemetry,
   ModuleId,
+  ProviderHealthSnapshot,
   SentinelState,
   SystemCapabilities,
   UserProfileInfo,
@@ -74,22 +80,24 @@ export function App() {
     qualityTierOverride,
     sidebarCollapsed,
     immersiveMode,
+    commandPaletteOpen,
+    accentColor,
     wsStatus,
     wsLastUpdatedAt,
     wsError,
     notifications,
-    realtimeEvents,
     setActiveModule,
     setCoreState,
     setTelemetry,
     setSentinel,
+    setProviderHealth,
     setSidebarCollapsed,
     setImmersiveMode,
+    setCommandPaletteOpen,
     setWsConnection,
     pushRealtimeEvent,
     pushNotification,
     markNotificationsRead,
-    clearNotifications,
   } = useHudStore();
 
   const navigateTo = useCallback(
@@ -106,9 +114,19 @@ export function App() {
     const initial = parseModuleFromHash();
     setActiveModule(initial);
     const onHashChange = () => setActiveModule(parseModuleFromHash());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+      }
+    };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [setActiveModule]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [setActiveModule, setCommandPaletteOpen]);
 
   const handleLockedError = useCallback(
     (reason: string) => {
@@ -128,9 +146,7 @@ export function App() {
     setAuthLoading(true);
     apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
       .then((caps) => setCapabilities(caps))
-      .catch(() => {
-        // capabilities fetch failed or backend offline
-      });
+      .catch(() => {});
 
     if (!getStoredToken()) {
       setUser(null);
@@ -150,19 +166,22 @@ export function App() {
       );
       setPerformanceMode(me.user.performance_mode ?? false);
       setCoreState(me.session.is_locked ? "LOCKED" : "IDLE");
+
+      apiRequest<{ providers: ProviderHealthSnapshot[] }>("/api/v1/providers/health")
+        .then((h) => setProviderHealth(h.providers))
+        .catch(() => {});
     } catch {
       setStoredToken(null);
       setUser(null);
     } finally {
       setAuthLoading(false);
     }
-  }, [setCoreState, setSentinel]);
+  }, [setCoreState, setSentinel, setProviderHealth]);
 
   useEffect(() => {
     loadSession();
   }, [loadSession]);
 
-  // Real-time managed WebSocket connection with backoff heartbeat, deduplication, and reconnect resync
   useEffect(() => {
     const token = getStoredToken();
     if (!user || !token) {
@@ -195,13 +214,15 @@ export function App() {
       ) {
         const p = env.payload as { sentinel?: SentinelState; session_locked?: boolean };
         if (p.sentinel) setSentinel(p.sentinel);
-        if (env.event === "security.lock.grace_started") {
-          setCoreState("WARNING");
-        }
+        if (env.event === "security.lock.grace_started") setCoreState("WARNING");
         if (typeof p.session_locked === "boolean") {
           setIsLocked(p.session_locked);
           if (p.session_locked) setCoreState("LOCKED");
         }
+      } else if (env.event === "provider.health.updated") {
+        apiRequest<{ providers: ProviderHealthSnapshot[] }>("/api/v1/providers/health")
+          .then((h) => setProviderHealth(h.providers))
+          .catch(() => {});
       } else if (env.event === "security.lock.activated") {
         handleLockedError(String(env.payload.reason || "Sentinel auto-lock engaged"));
       } else if (env.event === "security.alert.created" || env.event === "notification.created") {
@@ -230,6 +251,7 @@ export function App() {
     pushNotification,
     setTelemetry,
     setSentinel,
+    setProviderHealth,
     setCoreState,
     handleLockedError,
   ]);
@@ -278,7 +300,7 @@ export function App() {
   if (authLoading) {
     return (
       <div className="hud-micro-grid flex min-h-screen items-center justify-center">
-        <div className="font-hud animate-pulse text-sm tracking-[0.28em] text-[#00E5FF]">
+        <div className="font-hud animate-pulse text-sm tracking-[0.28em] text-[#00D9F5]">
           INITIALIZING AETHER COMMAND CORE...
         </div>
       </div>
@@ -289,12 +311,16 @@ export function App() {
     return <AuthPortal mode="login" onAuthenticated={loadSession} />;
   }
 
-  const activeMeta = ALL_MODULES.find((m) => m.id === activeModule) || ALL_MODULES[0];
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="hud-micro-grid relative min-h-screen overflow-x-hidden text-[#E6F8FF]">
-      <ParticleBackground enabled={immersiveMode} reducedMotion={reducedMotion} performanceMode={performanceMode} />
+    <div className="hud-micro-grid relative min-h-screen overflow-x-hidden text-[#EAF7FC]">
+      <ParticleBackground
+        enabled={immersiveMode}
+        reducedMotion={reducedMotion}
+        performanceMode={performanceMode}
+        accentHex={accentColor}
+      />
 
       {isLocked && (
         <AuthPortal
@@ -311,222 +337,83 @@ export function App() {
         />
       )}
 
-      {/* Top Tactical Header */}
-      <header className="relative z-30 border-b border-[#00E5FF]/20 bg-[#04070D]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open mobile navigation menu"
-              className="rounded border border-[#00E5FF]/35 bg-[#08101C] p-1.5 text-[#00E5FF] lg:hidden"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo("command-centre")}
-              className="font-hud flex items-center gap-2 text-sm font-bold tracking-[0.22em] text-[#00E5FF]"
-            >
-              <span className="h-2.5 w-2.5 rotate-45 border border-[#00E5FF] bg-[#00E5FF]/40" />
-              AETHER
-            </button>
-            <span className="font-mono-tech hidden text-[11px] text-[#6E92A6] sm:inline">
-              // {activeMeta.label.toUpperCase()}
-            </span>
-          </div>
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={navigateTo}
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={immersiveMode}
-              onClick={() => setImmersiveMode(!immersiveMode)}
-              className={`font-mono-tech rounded border px-2 py-1 text-[10px] uppercase transition ${
-                immersiveMode
-                  ? "border-[#00E5FF] bg-[#00E5FF]/20 text-[#00E5FF]"
-                  : "border-[#00E5FF]/30 bg-[#08101C] text-[#9ED6EC] hover:border-[#00E5FF]"
-              }`}
-            >
-              {immersiveMode ? "IMMERSIVE 3D" : "STANDARD MODE"}
-            </button>
+      <TopNavigation
+        activeModule={activeModule}
+        onNavigate={navigateTo}
+        onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        immersiveMode={immersiveMode}
+        onToggleImmersive={() => setImmersiveMode(!immersiveMode)}
+        wsStatus={wsStatus}
+        wsLastUpdatedAt={wsLastUpdatedAt}
+        wsError={wsError}
+        sentinel={sentinel}
+        unreadCount={unreadCount}
+        onToggleNotifications={() => {
+          setNotifOpen((v) => !v);
+          if (!notifOpen) markNotificationsRead();
+        }}
+        onToggleDrawer={() => setDrawerOpen((v) => !v)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onLockNow={handleManualLock}
+        onLogout={handleLogout}
+      />
 
-            <DataFreshnessBadge
-              source="LIVE BUS"
-              lastUpdatedAt={wsLastUpdatedAt}
-              connectionStatus={wsStatus}
-              error={wsError}
-            />
+      <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
 
-            {sentinel?.remaining_grace_seconds ? (
-              <span className="font-mono-tech animate-pulse rounded border border-[#FF2A2A] bg-[#FF2A2A]/20 px-2.5 py-1 text-[11px] text-[#FF8A8A]">
-                AUTO-LOCK IN {sentinel.remaining_grace_seconds.toFixed(1)}s
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigateTo("security")}
-                className="font-mono-tech flex items-center gap-1 rounded border border-[#00E5FF]/35 bg-[#08101C] px-2.5 py-1 text-[11px] text-[#9ED6EC] hover:border-[#00E5FF]"
-              >
-                <Shield className="h-3.5 w-3.5 text-[#00FFA3]" />
-                {sentinel?.state || "SECURE"}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen((v) => !v);
-                if (!notifOpen) markNotificationsRead();
-              }}
-              aria-label="Notifications and event feed"
-              className="font-mono-tech relative flex items-center gap-1 rounded border border-[#00E5FF]/35 bg-[#08101C] px-2.5 py-1 text-[11px] text-[#00E5FF]"
-            >
-              <Bell className="h-3.5 w-3.5" />
-              {unreadCount > 0 && (
-                <span className="rounded-full bg-[#FF5500] px-1.5 text-[9px] text-white">{unreadCount}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((v) => !v)}
-              className="font-mono-tech hidden items-center gap-1 rounded border border-[#00E5FF]/35 bg-[#08101C] px-2.5 py-1 text-[11px] text-[#00E5FF] sm:flex"
-            >
-              MODULES (20) <ChevronDown className="h-3 w-3" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleManualLock}
-              title="Lock Session Immediately"
-              aria-label="Lock session immediately"
-              className="font-mono-tech flex items-center gap-1 rounded border border-[#FFB020]/50 bg-[#FF5500]/15 px-2.5 py-1 text-[11px] text-[#FFB020]"
-            >
-              <Lock className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Logout"
-              aria-label="Logout"
-              className="font-mono-tech flex items-center gap-1 rounded border border-[#FF2A2A]/40 bg-[#FF2A2A]/10 px-2.5 py-1 text-[11px] text-[#FF8A8A]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Stale-data / Reconnect Notice Bar */}
-        {(wsStatus === "reconnecting" || wsStatus === "error") && (
-          <div className="font-mono-tech border-t border-[#FFB020]/30 bg-[#FF5500]/15 px-4 py-1 text-center text-[11px] text-[#FFE0A3]">
-            {wsError || "Realtime stream reconnecting — showing last verified state"}
-          </div>
-        )}
-
-        {/* Notifications & Event Stream Drawer */}
-        <AnimatePresence>
-          {notifOpen && (
-            <motion.div
-              initial={reducedMotion ? undefined : { opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -10 }}
-              className="border-t border-[#CBE0F4]/20 bg-[#000000]/95 p-4 backdrop-blur-xl"
-            >
-              <div className="mx-auto grid max-w-[1640px] grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="font-hud text-xs text-[#00E5FF]">OPERATOR NOTIFICATIONS ({notifications.length})</span>
+      {/* All 25 Modules Matrix Drawer */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            initial={reducedMotion ? undefined : { opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
+            className="relative z-30 border-b border-[#263944] bg-[#090F16]/95 p-4 backdrop-blur-xl"
+          >
+            <div className="mx-auto max-w-[1640px]">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-hud text-xs tracking-widest text-[#EAF7FC]">
+                  ALL SYSTEM MODULES ({ALL_MODULES.length})
+                </span>
+                <button type="button" onClick={() => setDrawerOpen(false)} className="text-[#8BA4B3] hover:text-white">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                {ALL_MODULES.map((m) => {
+                  const Icon = m.icon;
+                  const active = m.id === activeModule;
+                  return (
                     <button
+                      key={m.id}
                       type="button"
-                      onClick={clearNotifications}
-                      className="font-mono-tech text-[10px] text-[#94B8D4] hover:text-white"
+                      onClick={() => navigateTo(m.id)}
+                      className={`flex items-center gap-2 rounded-[2px] border px-3 py-2 text-left text-xs transition ${
+                        active
+                          ? "border-[#00D9F5] bg-[#168BFF]/25 text-white"
+                          : "border-[#263944] bg-[#101820] text-[#8BA4B3] hover:border-[#00D9F5]/60 hover:text-white"
+                      }`}
                     >
-                      CLEAR
-                    </button>
-                  </div>
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <p className="font-mono-tech text-[11px] text-[#64748B]">No live alerts or notifications yet.</p>
-                    ) : (
-                      notifications.map((n) => (
-                        <div key={n.id} className="rounded border border-[#CBE0F4]/20 bg-[#030812] p-2 text-xs">
-                          <div className="font-semibold text-white">{n.title}</div>
-                          <div className="font-mono-tech text-[10px] text-[#94B8D4]">{n.detail}</div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="font-hud text-xs text-[#FFB020]">REALTIME EVENT STREAM ({realtimeEvents.length})</span>
-                    <button type="button" onClick={() => setNotifOpen(false)} className="text-[#94B8D4] hover:text-white">
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="max-h-48 space-y-1 overflow-y-auto">
-                    {realtimeEvents.slice(0, 12).map((ev) => (
-                      <div key={ev.event_id} className="font-mono-tech flex justify-between rounded border border-[#CBE0F4]/15 bg-[#030812]/90 px-2 py-1 text-[10px]">
-                        <span className="text-[#00E5FF]">{ev.event}</span>
-                        <span className="text-[#64748B]">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+                      <Icon className="h-4 w-4 shrink-0 text-[#00D9F5]" />
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{m.label}</div>
+                        <div className="font-mono-tech text-[9px] text-[#506471]">{m.group}</div>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    </button>
+                  );
+                })}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-        {/* All 20 Modules Matrix Drawer */}
-        <AnimatePresence>
-          {drawerOpen && (
-            <motion.div
-              initial={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-              className="border-t border-[#CBE0F4]/20 bg-[#000000]/95 p-4 backdrop-blur-xl"
-            >
-              <div className="mx-auto max-w-[1640px]">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-hud text-xs tracking-widest text-white">20 COMMAND MODULES</span>
-                  <button type="button" onClick={() => setDrawerOpen(false)} className="text-[#94B8D4] hover:text-white">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                  {ALL_MODULES.map((m) => {
-                    const Icon = m.icon;
-                    const active = m.id === activeModule;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => navigateTo(m.id)}
-                        className={`flex items-center gap-2 rounded border px-3 py-2 text-left text-xs transition ${
-                          active
-                            ? "border-[#00E5FF] bg-[#2563EB]/25 text-white"
-                            : "border-[#CBE0F4]/20 bg-[#030812] text-[#94B8D4] hover:border-[#00E5FF]/60 hover:text-white"
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 shrink-0 text-[#00E5FF]" />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium">{m.label}</div>
-                          <div className="font-mono-tech text-[9px] text-[#6E92A6]">{m.group}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
-
-      {/* Main Responsive Shell: Collapsible Sidebar + Active Module Stage */}
+      {/* Main Responsive Shell: Left Vertical Sidebar + Active Module Stage */}
       <div className="relative z-10 mx-auto flex max-w-[1680px] items-start gap-3 px-2 pt-2 sm:px-3">
         <SidebarNav
           activeModule={activeModule}
@@ -557,8 +444,12 @@ export function App() {
               />
             )}
             {activeModule === "ai-assistant" && <AiAssistantView onLockedError={handleLockedError} setCoreState={setCoreState} />}
-            {activeModule === "ai-models" && <AiModelControlView onLockedError={handleLockedError} />}
+            {activeModule === "ai-models" && <AiProvidersPage onLockedError={handleLockedError} onNavigate={navigateTo} />}
+            {activeModule === "api-testing-lab" && <ApiTestingLabPage onLockedError={handleLockedError} />}
             {activeModule === "agents" && <AgentCommandView onLockedError={handleLockedError} />}
+            {activeModule === "github-explorer" && <GitHubExplorerPage onLockedError={handleLockedError} />}
+            {activeModule === "repo-engineering-lab" && <RepositoryEngineeringLabPage onLockedError={handleLockedError} />}
+            {activeModule === "projects" && <ProjectsPage onLockedError={handleLockedError} />}
             {activeModule === "voice" && (
               <VoiceIntelligenceView
                 onLockedError={handleLockedError}
@@ -582,8 +473,9 @@ export function App() {
             {activeModule === "files" && <FileIntelligenceView onLockedError={handleLockedError} />}
             {activeModule === "browser" && <BrowserControlView onLockedError={handleLockedError} />}
             {activeModule === "activity" && <ActivityTimelineView onLockedError={handleLockedError} />}
+            {activeModule === "live-console" && <LiveConsolePage />}
             {activeModule === "analytics" && (
-              <AnalyticsDiagnosticsView onLockedError={handleLockedError} telemetry={telemetry} capabilities={capabilities} />
+              <SystemMonitorPage onLockedError={handleLockedError} telemetry={telemetry} capabilities={capabilities} />
             )}
             {activeModule === "settings" && (
               <SettingsAdminView
