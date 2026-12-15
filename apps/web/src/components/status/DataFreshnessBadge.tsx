@@ -24,15 +24,16 @@ export function DataFreshnessBadge({
   const ageSec = lastUpdatedAt ? Math.max(0, Math.floor((now - lastUpdatedAt) / 1000)) : null;
   const isStale = connectionStatus !== "connected" || (ageSec !== null && ageSec > 10);
 
+  const toneClass =
+    connectionStatus === "connected" && !isStale
+      ? "aether-os-alert-ok"
+      : connectionStatus === "reconnecting" || isStale
+        ? "aether-os-alert-warn"
+        : "aether-os-alert-crit";
+
   return (
     <div
-      className={`font-mono-tech inline-flex items-center gap-2 rounded border px-2 py-0.5 text-[10px] ${
-        connectionStatus === "connected" && !isStale
-          ? "border-[#22C55E]/40 bg-[#22C55E]/10 text-[#86EFAC]"
-          : connectionStatus === "reconnecting" || isStale
-            ? "border-[#FFB020]/50 bg-[#FF5500]/15 text-[#FFB020]"
-            : "border-[#FF2A2A]/50 bg-[#FF2A2A]/15 text-[#FF8A8A]"
-      }`}
+      className={`aether-mono inline-flex items-center gap-2 px-2 py-0.5 text-[10px] ${toneClass}`}
       title={error || `Source: ${source}`}
     >
       {connectionStatus === "connected" ? <Radio className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}

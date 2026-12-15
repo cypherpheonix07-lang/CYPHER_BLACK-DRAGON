@@ -10,17 +10,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.aether_core.ai.gateway import dispatch_with_gateway
 from services.aether_core.ai.langgraph_engine import run_agent_planning_graph
 from services.aether_core.ai.memory import search_memories
-from services.aether_core.ai.providers import (
-    ProviderResponse,
-    build_local_offline_response,
-    call_anthropic,
-    call_gemini,
-    call_ollama,
-    call_openai,
-    probe_ollama,
-)
+from services.aether_core.ai.providers import call_anthropic, call_gemini, call_ollama, call_openai
+from services.aether_core.api.ws import ws_hub
 from services.aether_core.companion.telemetry import telemetry_collector
 from services.aether_core.config import Settings
 from services.aether_core.crypto import FieldCipher
@@ -52,6 +46,8 @@ def select_agent_for_prompt(prompt: str, requested_agent: Optional[str]) -> str:
         return "security_agent"
     if any(k in low for k in ("code", "python", "react", "bug", "refactor", "git")):
         return "coding_agent"
+    if any(k in low for k in ("telemetry", "cpu", "ram", "memory usage", "health", "backend", "monitor", "system status")):
+        return "system_agent"
     if any(k in low for k in ("workflow", "automate", "trigger", "schedule rule")):
         return "automation_agent"
     if any(k in low for k in ("file", "folder", "workspace", "directory")):
@@ -154,11 +150,32 @@ async def run_orchestrated_chat(
     """Execute full RAG + Agent + Multi-model fallback pipeline and persist messages/tasks."""
     trace_id = uuid.uuid4().hex
     chosen_agent_slug = select_agent_for_prompt(prompt, agent_slug)
+    async def _emit(event_type: str, status_str: str, detail: Optional[Dict[str, Any]] = None) -> None:
+        try:
+            await ws_hub.broadcast_user(
+                user_id,
+                event_type,
+                {
+                    "task_id": trace_id,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "event_type": event_type,
+                    "agent_id": chosen_agent_slug,
+                    "status": status_str,
+                    **(detail or {}),
+                },
+            )
+        except Exception:
+            pass
+
+    await _emit("user_message_received", "received")
+
     ag_res = await db.execute(select(AIAgent).where(AIAgent.slug == chosen_agent_slug))
     agent = ag_res.scalar_one_or_none()
     if agent is None:
         ag_res = await db.execute(select(AIAgent).where(AIAgent.slug == "personal_assistant"))
         agent = ag_res.scalar_one()
+
+    await _emit("agent_selected", "selected", {"agent_name": agent.name})
 
     conv: Optional[Conversation] = None
     if conversation_id:
@@ -220,10 +237,17 @@ async def run_orchestrated_chat(
     db.add(task)
     await db.flush()
 
+    await _emit("intent_classified", "classified", {"intent": intent_plan.intent, "confidence": intent_plan.confidence})
+    await _emit("task_created", "created", {"db_task_id": task.id, "requires_approval": intent_plan.requires_confirmation})
+    await _emit("agent_started", "running", {"db_task_id": task.id})
+    if intent_plan.requires_confirmation:
+        await _emit("approval_required", "awaiting_approval", {"db_task_id": task.id, "action": intent_plan.action})
+
     routing_res = await db.execute(select(ApplicationSetting).where(ApplicationSetting.key == "ai_routing"))
     routing_row = routing_res.scalar_one_or_none()
     routing_cfg = (routing_row.value_json if routing_row else None) or {}
     fallback_enabled = bool(routing_cfg.get("fallback_enabled", True))
+    allow_cross_sensitive = bool(routing_cfg.get("allow_cross_provider_sensitive_fallback", False))
 
     joined_memories = "\n".join(memory_snippets) if memory_snippets else "None."
     system_prompt = (
@@ -235,72 +259,33 @@ async def run_orchestrated_chat(
     )
 
     chain = await _candidate_chain(db, model_identifier, agent, prompt, settings)
-    response: Optional[ProviderResponse] = None
-    attempt_errors: List[str] = []
-
-    for idx, (prov_slug, mod_id) in enumerate(chain):
-        if idx > 0 and not fallback_enabled and model_identifier and model_identifier != "auto":
-            break
-        if prov_slug == "local_offline":
-            response = build_local_offline_response(
-                prompt=prompt,
-                agent_name=agent.name,
-                telemetry=telemetry,
-                memory_snippets=memory_snippets,
-                intent_summary=intent_plan.explanation,
-                online_devices_count=len(online_devices),
-                security_status=sentinel_state,
-            )
-            response.fallback_used = idx > 0 and len(attempt_errors) > 0
-            break
-
-        if prov_slug == "ollama":
-            probe = await probe_ollama(settings.ollama_base_url)
-            if not probe.get("available"):
-                attempt_errors.append(f"ollama: unavailable ({probe.get('error', 'not running')})")
-                continue
-            try:
-                response = await call_ollama(
-                    base_url=settings.ollama_base_url,
-                    model=mod_id,
-                    system_prompt=system_prompt,
-                    messages=history_msgs,
-                )
-                response.fallback_used = idx > 0
-                break
-            except Exception as exc:
-                attempt_errors.append(f"ollama: {exc}")
-                continue
-
-        api_key = await _resolve_provider_key(db, prov_slug, settings, cipher)
-        if not api_key:
-            attempt_errors.append(f"{prov_slug}: API key not configured")
-            continue
-
-        try:
-            if prov_slug == "openai":
-                response = await call_openai(api_key=api_key, model=mod_id, system_prompt=system_prompt, messages=history_msgs)
-            elif prov_slug == "gemini":
-                response = await call_gemini(api_key=api_key, model=mod_id, system_prompt=system_prompt, messages=history_msgs)
-            elif prov_slug == "anthropic":
-                response = await call_anthropic(api_key=api_key, model=mod_id, system_prompt=system_prompt, messages=history_msgs)
-            if response is not None:
-                response.fallback_used = idx > 0
-                break
-        except Exception as exc:
-            attempt_errors.append(f"{prov_slug}: {exc}")
-
-    if response is None:
-        response = build_local_offline_response(
-            prompt=prompt,
-            agent_name=agent.name,
-            telemetry=telemetry,
-            memory_snippets=memory_snippets,
-            intent_summary=intent_plan.explanation,
-            online_devices_count=len(online_devices),
-            security_status=sentinel_state,
-        )
-        response.fallback_used = True
+    await _emit("agent_progress", "inferring", {"db_task_id": task.id, "candidates": len(chain)})
+    response, attempt_errors = await dispatch_with_gateway(
+        candidates=chain,
+        resolve_key=lambda slug: _resolve_provider_key(db, slug, settings, cipher),
+        settings=settings,
+        system_prompt=system_prompt,
+        history_msgs=history_msgs,
+        fallback_enabled=fallback_enabled,
+        requested_model=model_identifier,
+        sensitive_project_data=any(k in prompt.lower() for k in (".env", "secret", "token", "private", "internal")),
+        allow_cross_provider_sensitive_fallback=allow_cross_sensitive,
+        offline_context={
+            "prompt": prompt,
+            "agent_name": agent.name,
+            "telemetry": telemetry,
+            "memory_snippets": memory_snippets,
+            "intent_summary": intent_plan.explanation,
+            "online_devices_count": len(online_devices),
+            "security_status": sentinel_state,
+        },
+        provider_callers={
+            "openai": call_openai,
+            "gemini": call_gemini,
+            "anthropic": call_anthropic,
+            "ollama": call_ollama,
+        },
+    )
 
     assistant_msg = Message(
         conversation_id=conv.id,
@@ -342,6 +327,17 @@ async def run_orchestrated_chat(
     )
     conv.updated_at = datetime.now(timezone.utc)
     await db.commit()
+
+    await _emit(
+        "agent_completed",
+        task.status,
+        {"db_task_id": task.id, "provider": response.provider_slug, "model": response.model_identifier},
+    )
+    await _emit(
+        "response_generated",
+        "completed",
+        {"db_task_id": task.id, "conversation_id": conv.id, "latency_ms": response.latency_ms},
+    )
 
     return {
         "trace_id": trace_id,

@@ -32,6 +32,33 @@ export interface ConsoleLogEntry {
   message: string;
 }
 
+export type AiRgbMode = "IDLE" | "LISTENING" | "THINKING" | "ALERT" | "CYCLE" | "CUSTOM";
+
+export interface RgbTriplet {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export const AI_RGB_PRESETS: Record<Exclude<AiRgbMode, "CYCLE" | "CUSTOM">, RgbTriplet> = {
+  IDLE: { r: 0, g: 229, b: 255 },
+  LISTENING: { r: 0, g: 255, b: 136 },
+  THINKING: { r: 185, g: 70, b: 255 },
+  ALERT: { r: 255, g: 48, b: 64 },
+};
+
+function rgbToHex({ r, g, b }: RgbTriplet): string {
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function coreToRgbMode(coreState: CoreVisualState): Exclude<AiRgbMode, "CYCLE" | "CUSTOM"> {
+  if (coreState === "LISTENING") return "LISTENING";
+  if (coreState === "PROCESSING" || coreState === "EXECUTING") return "THINKING";
+  if (coreState === "WARNING" || coreState === "LOCKED") return "ALERT";
+  return "IDLE";
+}
+
 interface HudStoreState {
   activeModule: ModuleId;
   coreState: CoreVisualState;
@@ -41,6 +68,7 @@ interface HudStoreState {
   qualityTierOverride: QualityTier | "AUTO";
   sidebarCollapsed: boolean;
   immersiveMode: boolean;
+  bg3dEnabled: boolean;
   commandPaletteOpen: boolean;
   consoleOpen: boolean;
   consolePaused: boolean;
@@ -52,6 +80,17 @@ interface HudStoreState {
   actionDetail: string;
   clock24h: boolean;
   accentColor: string;
+  aiRgbMode: AiRgbMode;
+  rgbTarget: RgbTriplet;
+  rgbSpeed: number;
+  glowIntensity: number;
+  pointerParallax: { x: number; y: number };
+  fpsReadout: number;
+  gestureEnabled: boolean;
+  gestureReadout: string;
+  detectedFingers: number | null;
+  preferredChatAgent: string;
+  hudStatusLine: string;
   realtimeEvents: RealtimeEnvelope[];
   consoleEntries: ConsoleLogEntry[];
   notifications: HudNotification[];
@@ -63,11 +102,20 @@ interface HudStoreState {
   setQualityTierOverride: (tier: QualityTier | "AUTO") => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setImmersiveMode: (immersive: boolean) => void;
+  setBg3dEnabled: (enabled: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setConsoleOpen: (open: boolean) => void;
   setConsolePaused: (paused: boolean) => void;
   setClock24h: (use24h: boolean) => void;
   setAccentColor: (hex: string) => void;
+  setAiRgbMode: (mode: AiRgbMode, customRgb?: RgbTriplet) => void;
+  toggleRgbCycle: () => void;
+  setGlowIntensity: (val: number) => void;
+  setPointerParallax: (x: number, y: number) => void;
+  setFpsReadout: (fps: number) => void;
+  setGestureState: (enabled: boolean, readout?: string, fingers?: number | null) => void;
+  setHudStatusLine: (msg: string) => void;
+  setPreferredChatAgent: (slug: string) => void;
   setWsConnection: (status: WsConnectionStatus, lastUpdatedAt: number | null, error: string | null) => void;
   setAssistantPhase: (phase: AssistantExecutionPhase) => void;
   setActionLifecycle: (phase: ActionLifecyclePhase, detail?: string) => void;
@@ -87,6 +135,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   qualityTierOverride: "AUTO",
   sidebarCollapsed: false,
   immersiveMode: false,
+  bg3dEnabled: true,
   commandPaletteOpen: false,
   consoleOpen: false,
   consolePaused: false,
@@ -97,23 +146,98 @@ export const useHudStore = create<HudStoreState>((set) => ({
   actionPhase: "IDLE",
   actionDetail: "",
   clock24h: false,
-  accentColor: "#00D9F5",
+  accentColor: "#00E5FF",
+  aiRgbMode: "IDLE",
+  rgbTarget: AI_RGB_PRESETS.IDLE,
+  rgbSpeed: 0.65,
+  glowIntensity: 1.0,
+  pointerParallax: { x: 0, y: 0 },
+  fpsReadout: 60,
+  gestureEnabled: false,
+  gestureReadout: "Standby",
+  detectedFingers: null,
+  hudStatusLine: "Currently power level is at 100 percent and holding steady.",
+  preferredChatAgent: "",
   realtimeEvents: [],
   consoleEntries: [],
   notifications: [],
   setActiveModule: (activeModule) => set({ activeModule }),
-  setCoreState: (coreState) => set({ coreState }),
+  setCoreState: (coreState) =>
+    set((state) => {
+      if (state.aiRgbMode === "CYCLE") {
+        return { coreState };
+      }
+      const nextMode = coreToRgbMode(coreState);
+      const nextRgb = AI_RGB_PRESETS[nextMode];
+      return {
+        coreState,
+        aiRgbMode: nextMode,
+        rgbTarget: nextRgb,
+        accentColor: rgbToHex(nextRgb),
+        rgbSpeed: nextMode === "IDLE" ? 0.65 : nextMode === "LISTENING" ? 1.4 : nextMode === "THINKING" ? 2.4 : 3.0,
+      };
+    }),
   setTelemetry: (telemetry) => set({ telemetry }),
   setSentinel: (sentinel) => set({ sentinel }),
   setProviderHealth: (providerHealth) => set({ providerHealth }),
   setQualityTierOverride: (qualityTierOverride) => set({ qualityTierOverride }),
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   setImmersiveMode: (immersiveMode) => set({ immersiveMode }),
+  setBg3dEnabled: (bg3dEnabled) => set({ bg3dEnabled }),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setConsoleOpen: (consoleOpen) => set({ consoleOpen }),
   setConsolePaused: (consolePaused) => set({ consolePaused }),
   setClock24h: (clock24h) => set({ clock24h }),
   setAccentColor: (accentColor) => set({ accentColor }),
+  setAiRgbMode: (mode, customRgb) =>
+    set(() => {
+      if (mode === "CYCLE") {
+        return { aiRgbMode: "CYCLE", rgbSpeed: 1.8 };
+      }
+      if (mode === "CUSTOM" && customRgb) {
+        return {
+          aiRgbMode: "CUSTOM",
+          rgbTarget: customRgb,
+          accentColor: rgbToHex(customRgb),
+          rgbSpeed: 1.1,
+        };
+      }
+      const preset = AI_RGB_PRESETS[mode === "CUSTOM" ? "IDLE" : mode];
+      const coreMap: Record<Exclude<AiRgbMode, "CYCLE" | "CUSTOM">, CoreVisualState> = {
+        IDLE: "IDLE",
+        LISTENING: "LISTENING",
+        THINKING: "PROCESSING",
+        ALERT: "WARNING",
+      };
+      return {
+        aiRgbMode: mode,
+        coreState: mode === "CUSTOM" ? "IDLE" : coreMap[mode],
+        rgbTarget: preset,
+        accentColor: rgbToHex(preset),
+        rgbSpeed: mode === "IDLE" ? 0.65 : mode === "LISTENING" ? 1.4 : mode === "THINKING" ? 2.4 : 3.0,
+      };
+    }),
+  toggleRgbCycle: () =>
+    set((state) => {
+      const nextCycle = state.aiRgbMode !== "CYCLE";
+      return {
+        aiRgbMode: nextCycle ? "CYCLE" : "IDLE",
+        rgbTarget: nextCycle ? state.rgbTarget : AI_RGB_PRESETS.IDLE,
+        accentColor: nextCycle ? state.accentColor : "#00E5FF",
+        rgbSpeed: nextCycle ? 1.8 : 0.65,
+      };
+    }),
+  setGlowIntensity: (val) => set({ glowIntensity: Math.max(0.6, Math.min(2.0, val)) }),
+  setPointerParallax: (x, y) => set({ pointerParallax: { x, y } }),
+  setFpsReadout: (fpsReadout) => set({ fpsReadout }),
+  setGestureState: (gestureEnabled, gestureReadout, detectedFingers) =>
+    set((state) => ({
+      gestureEnabled,
+      gestureReadout: gestureReadout ?? state.gestureReadout,
+      detectedFingers: detectedFingers === undefined ? state.detectedFingers : detectedFingers,
+    })),
+  setHudStatusLine: (hudStatusLine) => set({ hudStatusLine }),
+  setPreferredChatAgent: (preferredChatAgent) => set({ preferredChatAgent }),
   setWsConnection: (wsStatus, wsLastUpdatedAt, wsError) =>
     set({ wsStatus, wsLastUpdatedAt, wsError }),
   setAssistantPhase: (assistantPhase) => set({ assistantPhase }),

@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 
 export interface HUDFrameProps {
   title?: string;
@@ -19,49 +19,52 @@ export function HUDFrame({
   rightSlot,
   children,
 }: HUDFrameProps) {
-  const bracketColor =
+  const accentVar =
     accent === "crimson"
-      ? "border-[#FF515B]"
+      ? "var(--os-crit-rgb)"
       : accent === "amber"
-        ? "border-[#F3B34C]"
-        : "border-[#00D9F5]";
-
-  const badgeStyles =
-    accent === "crimson"
-      ? "border-[#FF515B]/50 bg-[#FF515B]/15 text-[#FF8A91]"
-      : accent === "amber"
-        ? "border-[#F3B34C]/50 bg-[#F3B34C]/15 text-[#F3B34C]"
-        : "border-[#00D9F5]/45 bg-[#168BFF]/15 text-[#00D9F5]";
+        ? "var(--os-warn-rgb)"
+        : "var(--os-accent-rgb)";
 
   return (
     <section
-      className={`relative rounded-[2px] ${
-        accent === "amber" ? "hud-glass-amber" : "hud-glass"
-      } ${className}`}
+      className={`aether-os-panel relative ${className}`}
+      style={{
+        borderColor: `rgb(${accentVar} / 0.28)`,
+      }}
     >
-      {/* Calibrated L-Bracket Perimeter */}
-      <span className={`pointer-events-none absolute -top-px -left-px h-3 w-3 border-t-2 border-l-2 ${bracketColor}`} />
-      <span className={`pointer-events-none absolute -top-px -right-px h-3 w-3 border-t-2 border-r-2 ${bracketColor}`} />
-      <span className={`pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 ${bracketColor}`} />
-      <span className={`pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-r-2 border-b-2 ${bracketColor}`} />
-
       {(title || badge || rightSlot) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263944] px-3.5 py-2">
+        <header
+          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+          style={{ borderBottom: "1px solid rgb(var(--os-border-rgb) / 0.16)" }}
+        >
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {title && (
-                <h2 className="font-hud truncate text-[11px] font-semibold tracking-[0.18em] text-[#EAF7FC] uppercase">
+                <h2
+                  className="aether-mono truncate text-[11px] font-semibold tracking-[0.16em] uppercase"
+                  style={{ color: "var(--os-text-secondary)" }}
+                >
                   {title}
                 </h2>
               )}
               {badge && (
-                <span className={`font-mono-tech rounded-[2px] border px-1.5 py-0.5 text-[10px] uppercase ${badgeStyles}`}>
+                <span
+                  className="aether-mono border px-1.5 py-0.5 text-[10px] uppercase"
+                  style={{
+                    borderColor: `rgb(${accentVar} / 0.45)`,
+                    backgroundColor: `rgb(${accentVar} / 0.1)`,
+                    color: `rgb(${accentVar})`,
+                  }}
+                >
                   {badge}
                 </span>
               )}
             </div>
             {subtitle && (
-              <p className="font-mono-tech truncate text-[10px] text-[#8BA4B3]">{subtitle}</p>
+              <p className="aether-mono mt-0.5 truncate text-[10px]" style={{ color: "var(--os-text-muted)" }}>
+                {subtitle}
+              </p>
             )}
           </div>
           {rightSlot && <div className="shrink-0">{rightSlot}</div>}

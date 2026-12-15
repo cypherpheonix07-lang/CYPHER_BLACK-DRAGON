@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ironman J.A.R.V.I.S. HUD — Exact 3D RGB & Hand Gesture Clone</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --r: 0; --g: 229; --b: 255;
+    --cyan: rgb(var(--r), var(--g), var(--b));
+    --cyan-dim: rgba(var(--r), var(--g), var(--b), 0.25);
+    --cyan-glow: rgba(var(--r), var(--g), var(--b), 0.6);
+    --orange: #ff7b00;
+    --red: #d93025;
+    --metal: #23272c;
+    --metal-dark: #15181c;
+    --metal-edge: #464e57;
+    --text: #e6f9ff;
+    --glow: 1;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #000; color: var(--text);
+    font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+    user-select: none;
+  }
+
+  /* Real-Time 3D WebGL Canvas */
+  #bg3d {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 0; pointer-events: none; opacity: 0.78;
+  }
+
+  /* Auto-Scaled 1600x900 Exact HUD Stage */
+  #stage-wrap {
+    position: fixed; inset: 0; z-index: 2;
+    display: grid; place-items: center;
+  }
+  #hud {
+    position: relative;
+    width: 1600px; height: 900px;
+    transform-origin: center center;
+    overflow: hidden;
+  }
+
+  /* Gunmetal Outer Bezel Frame */
+  .bezel-svg {
+    position: absolute; inset: 0; width: 1600px; height: 900px;
+    pointer-events: none; z-index: 1;
+  }
+
+  /* Top-Left Shield Emblem + User Card */
+  .emblem {
+    position: absolute; top: 4px; left: 4px; width: 88px; height: 88px; z-index: 5;
+    border-radius: 50%; border: 3px solid #6a727b;
+    background: radial-gradient(circle, #ffae42 12%, #a85408 55%, #181410 85%);
+    box-shadow: 0 0 18px rgba(255, 123, 0, 0.45);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .user-card {
+    position: absolute; top: 10px; left: 100px; width: 132px; height: 60px; z-index: 5;
+    background: linear-gradient(180deg, #2d3238, #191c20);
+    border: 1px solid var(--metal-edge); border-bottom: 2px solid var(--orange);
+    padding: 4px 6px; font-size: 9px; line-height: 1.25;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .user-avatar {
+    width: 34px; height: 42px; background: #101418; border: 1px solid var(--cyan);
+    display: grid; place-items: center; font-size: 16px; color: var(--cyan);
+  }
+
+  /* Top RAM / HDD Mini Bars */
+  .top-ram {
+    position: absolute; top: 10px; left: 245px; width: 180px; z-index: 5;
+    font-size: 10px; color: #c7d4dc;
+  }
+  .top-ram .big { font-size: 18px; font-weight: 700; color: #fff; }
+  .mini-bar-row { display: flex; align-items: center; gap: 6px; font-size: 8px; margin-top: 3px; }
+  .mini-track { flex: 1; height: 4px; background: #1d2228; }
+  .mini-fill { height: 100%; background: #c7d4dc; }
+
+  /* Top Power Controls */
+  .power-bar {
+    position: absolute; top: 14px; left: 326px; display: flex; align-items: center; gap: 5px; z-index: 5;
+  }
+  .pwr-dot {
+    width: 18px; height: 18px; border-radius: 50%; background: #2c3138;
+    border: 1px solid #6b747e; color: #fff; font-size: 9px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .pwr-btn {
+    background: linear-gradient(180deg, #3c424a, #21252a);
+    color: #e6eef2; border: 1px solid #59626b; padding: 3px 12px;
+    font-size: 10px; letter-spacing: 0.8px; cursor: pointer;
+    clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .pwr-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* Top-Center Recycle Bin + Clock */
+  .recycle-btn {
+    position: absolute; top: 32px; left: 626px; z-index: 5;
+    width: 58px; height: 58px; cursor: pointer; text-align: center;
+    color: #9ba8b0; font-size: 10px;
+  }
+  .recycle-btn:hover { color: var(--cyan); }
+  .recycle-badge {
+    position: absolute; top: -4px; right: -4px; width: 20px; height: 20px;
+    border-radius: 50%; border: 1px solid #9ba8b0; background: #0b0e12;
+    font-size: 9px; display: grid; place-items: center;
+  }
+
+  .top-clock {
+    position: absolute; top: 24px; left: 730px; z-index: 5;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .clock-ring {
+    width: 52px; height: 52px; border-radius: 50%;
+    border: 6px solid #2b3138; border-top-color: #fff; border-right-color: var(--cyan);
+    animation: spin 10s linear infinite;
+  }
+  .clock-time { font-size: 28px; font-weight: 700; letter-spacing: 2px; line-height: 1; }
+  .clock-sub { font-size: 10px; color: #9ab0ba; text-align: center; margin-top: 2px; }
+
+  /* Top-Right Adobe App Strip */
+  .adobe-bar {
+    position: absolute; top: 24px; left: 912px; display: flex; gap: 6px; z-index: 5;
+  }
+  .adobe-tab {
+    width: 74px; height: 28px; background: linear-gradient(180deg, #3b4047, #202429);
+    border: 1px solid #59616a; border-bottom: 2px solid var(--orange);
+    clip-path: polygon(0 0, 88% 0, 100% 100%, 12% 100%);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 9px; color: #e8f4f8; cursor: pointer;
+  }
+  .adobe-tab:hover { border-bottom-color: var(--cyan); color: var(--cyan); transform: translateY(-2px); }
+  .adobe-ico {
+    width: 16px; height: 16px; background: #0b2436; border: 1px solid #38b6ff;
+    font-size: 8px; font-weight: 700; display: grid; place-items: center; color: #5ce1e6;
+  }
+
+  /* Top-Right Big Date */
+  .big-date {
+    position: absolute; top: 14px; right: 28px; text-align: center; z-index: 5; line-height: 1;
+  }
+  .big-date .num { font-size: 62px; font-weight: 800; letter-spacing: -2px; }
+  .big-date .mon {
+    display: block; background: var(--orange); color: #111;
+    font-size: 11px; font-weight: 800; padding: 2px 10px; margin: 3px 0;
+  }
+  .big-date .wk { font-size: 10px; letter-spacing: 1px; color: #cfdce2; }
+
+  /* Left Vertical Rail ("BRIDGE CONTROL") */
+  .bridge-label {
+    position: absolute; top: 230px; left: 48px; z-index: 5;
+    writing-mode: vertical-rl; font-size: 10px; letter-spacing: 3px;
+    color: #9ba8b0; cursor: pointer;
+  }
+  .bridge-label:hover { color: var(--cyan); }
+
+  /* Left 6 Slanted App Launcher Tabs */
+  .left-launchers {
+    position: absolute; top: 82px; left: 96px; width: 116px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 5;
+  }
+  .app-tab {
+    height: 36px; background: linear-gradient(90deg, #4b525a, #272b30);
+    border: 1px solid #656e78; border-bottom: 3px solid var(--orange);
+    clip-path: polygon(0 0, 86% 0, 100% 100%, 0 100%);
+    padding: 0 10px; display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: #f0f7fa; cursor: pointer; transition: 0.18s;
+  }
+  .app-tab:hover { border-bottom-color: var(--cyan); color: var(--cyan); transform: translateX(5px); }
+  .app-badge {
+    width: 20px; height: 20px; border-radius: 50%; background: #14181d;
+    border: 1px solid var(--cyan); font-size: 10px; display: grid; place-items: center;
+  }
+
+  /* Glowing Cyan Notes Box */
+  .notes-wrap {
+    position: absolute; top: 122px; left: 238px; width: 172px; z-index: 5;
+  }
+  .notes-title { font-size: 12px; color: var(--cyan); margin-bottom: 3px; font-weight: 600; }
+  .notes-box {
+    position: relative; width: 172px; height: 230px;
+    border: 3px solid var(--cyan); background: rgba(0, 10, 14, 0.85);
+    box-shadow: 0 0 calc(16px * var(--glow)) var(--cyan-glow), inset 0 0 14px var(--cyan-dim);
+    padding: 10px;
+  }
+  .notes-box textarea {
+    width: 100%; height: 185px; background: transparent; border: none; outline: none;
+    color: var(--cyan); font-family: inherit; font-size: 11px; resize: none; line-height: 1.4;
+  }
+  .notes-plus {
+    position: absolute; bottom: 4px; right: 8px; background: none; border: none;
+    color: var(--cyan); font-size: 22px; font-weight: 700; cursor: pointer;
+  }
+  .bookmarks-link {
+    margin-top: 6px; font-size: 10px; color: #b7ccd4; cursor: pointer; display: inline-block;
+  }
+  .bookmarks-link:hover { color: var(--cyan); }
+
+  /* SYSTEM Panel + Live Network Graph + 7-Day Calendar + DISK */
+  .sys-panel {
+    position: absolute; top: 44px; left: 428px; width: 164px; z-index: 5;
+    border: 1px solid #3c434b; background: rgba(8, 12, 16, 0.72); padding: 6px 8px;
+  }
+  .sec-head { text-align: center; font-size: 11px; letter-spacing: 1.5px; color: #d0dce2; margin-bottom: 6px; }
+  .stat-row { margin-bottom: 6px; font-size: 10px; }
+  .stat-row-top { display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .stat-track { height: 4px; background: #222830; }
+  .stat-fill { height: 100%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); transition: width 0.4s; }
+
+  .net-graph-box {
+    position: absolute; top: 132px; left: 428px; width: 164px; z-index: 5;
+    border: 1px solid #3c434b; background: rgba(6, 10, 14, 0.78); padding: 4px 6px;
+  }
+  #netCanvas { width: 100%; height: 42px; display: block; }
+  .net-labels { display: flex; justify-content: space-between; font-size: 8px; color: #9ab0ba; margin-top: 2px; }
+
+  .cal-strip {
+    position: absolute; top: 192px; left: 428px; width: 164px; z-index: 5;
+    display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+    font-size: 10px; gap: 2px;
+  }
+  .cal-day { padding: 2px 0; cursor: pointer; color: #b5c4cc; }
+  .cal-day.active { background: #e8f1f5; color: #000; font-weight: 700; }
+
+  .disk-box {
+    position: absolute; top: 244px; left: 428px; width: 164px; z-index: 5;
+    border-top: 1px solid #3c434b; padding-top: 6px; font-size: 9px;
+  }
+
+  /* Bottom-Left JARVIS Concentric Dial + Battery + Weather */
+  .jarvis-dial {
+    position: absolute; bottom: 48px; left: 175px; width: 280px; height: 280px; z-index: 5;
+    border-radius: 50%; border: 3px dashed var(--cyan);
+    box-shadow: 0 0 calc(24px * var(--glow)) var(--cyan-dim), inset 0 0 24px var(--cyan-dim);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .jarvis-dial::before {
+    content: ""; position: absolute; inset: 18px; border-radius: 50%;
+    border: 10px solid #2b3138; border-top-color: var(--cyan); border-right-color: var(--orange);
+    animation: spin 9s linear infinite;
+  }
+  .jarvis-dial::after {
+    content: ""; position: absolute; inset: 42px; border-radius: 50%;
+    border: 4px solid var(--cyan); border-left-color: transparent;
+    animation: spinRev 7s linear infinite;
+  }
+  .jarvis-core-text {
+    position: relative; z-index: 2; font-size: 20px; font-weight: 700;
+    letter-spacing: 5px; text-shadow: 0 0 12px var(--cyan);
+  }
+  .battery-bar {
+    position: absolute; bottom: 18px; left: 166px; width: 165px; z-index: 5;
+    font-size: 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .weather-box {
+    position: absolute; bottom: 44px; left: 472px; width: 155px; z-index: 5;
+    font-size: 10px; line-height: 1.35; color: #c7d6de;
+  }
+  .weather-box .temp { font-size: 26px; font-weight: 700; color: #fff; line-height: 1.1; }
+
+  /* Centerpiece: Detailed Iron Man Wireframe + Arc Reactor + Gauges */
+  .center-ironman {
+    position: absolute; top: 112px; left: 485px; width: 630px; height: 590px; z-index: 4;
+    pointer-events: none;
+  }
+  .wire-cyan { stroke: var(--cyan); transition: stroke 0.25s; }
+  .wire-cyan-fill { fill: var(--cyan); transition: fill 0.25s; }
+  .wire-red { stroke: var(--red); }
+
+  .arc-reactor {
+    position: absolute; top: 530px; left: 726px; width: 148px; height: 148px; z-index: 6;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 8%, var(--cyan) 36%, #0b2028 62%, #1d242a 85%);
+    border: 4px solid #cfdbe0;
+    box-shadow: 0 0 calc(38px * var(--glow)) var(--cyan), inset 0 0 22px #fff;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .arc-reactor::before {
+    content: ""; position: absolute; inset: 8px; border-radius: 50%;
+    border: 6px dashed rgba(255, 255, 255, 0.7);
+    animation: spin 16s linear infinite;
+  }
+  .arc-time {
+    position: relative; z-index: 2; font-size: 17px; font-weight: 800;
+    color: #021a20; text-align: center; line-height: 1.1;
+  }
+
+  .power-status {
+    position: absolute; top: 710px; left: 530px; width: 540px; text-align: center; z-index: 6;
+    font-size: 14px; font-weight: 600; letter-spacing: 0.6px; color: #eef9ff;
+    text-shadow: 0 0 10px var(--cyan-dim);
+  }
+
+  .bottom-gauges {
+    position: absolute; top: 744px; left: 612px; display: flex; align-items: center; gap: 18px; z-index: 6;
+  }
+  .gauge-item { display: flex; align-items: center; gap: 8px; font-size: 10px; color: #b7c8d1; }
+  .gauge-circle {
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 2px solid #59636e; border-top-color: var(--cyan);
+    display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #fff;
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  /* Upper-Right Hex Grid + Quick Web Links */
+  .hex-links-wrap {
+    position: absolute; top: 120px; left: 904px; width: 205px; z-index: 5;
+    display: flex; justify-content: space-between;
+  }
+  .web-links {
+    list-style: none; text-align: right; font-size: 10px; font-weight: 700; line-height: 1.52;
+  }
+  .web-links li { cursor: pointer; color: #e2edf2; }
+  .web-links li:hover { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+
+  /* Top-Right Glowing Cyan Radial HUD Menu */
+  .radial-hud {
+    position: absolute; top: 88px; right: 110px; width: 320px; height: 320px; z-index: 5;
+    border-radius: 50%; border: 6px solid var(--cyan);
+    box-shadow: 0 0 calc(32px * var(--glow)) var(--cyan-glow), inset 0 0 36px var(--cyan-dim);
+    display: grid; place-items: center;
+  }
+  .radial-hud::before {
+    content: ""; position: absolute; inset: 16px; border-radius: 50%;
+    border: 12px dashed var(--cyan-dim); animation: spinRev 24s linear infinite;
+  }
+  .radial-wings {
+    position: absolute; inset: 48px -40px; display: grid;
+    grid-template-columns: 1fr 1fr; column-gap: 96px; row-gap: 6px; align-items: center;
+  }
+  .radial-btn {
+    background: rgba(0, 229, 255, 0.12); border: 1px solid var(--cyan);
+    color: #d6fbff; font-size: 11px; padding: 5px 8px; cursor: pointer;
+    text-align: center; transition: 0.18s;
+  }
+  .radial-btn:hover { background: var(--cyan); color: #000; font-weight: 700; }
+  .radial-plus {
+    position: relative; z-index: 3; width: 58px; height: 58px; border-radius: 50%;
+    background: #041016; border: 3px solid #fff; color: #fff;
+    font-size: 24px; display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 0 18px var(--cyan);
+  }
+
+  /* Mid-Right Compact System Specs */
+  .right-specs {
+    position: absolute; top: 318px; left: 1126px; width: 168px; z-index: 5;
+    font-size: 9.5px; line-height: 1.48; color: #c4d3db;
+  }
+
+  /* Wireframe Globe + Lower-Right Circular Launcher Wheel */
+  .globe-box {
+    position: absolute; bottom: 86px; left: 1038px; width: 135px; z-index: 5; text-align: center;
+    font-size: 10px;
+  }
+  #globeCanvas { width: 92px; height: 92px; display: block; margin: 0 auto; }
+
+  .lower-wheel {
+    position: absolute; bottom: 170px; right: 135px; width: 215px; height: 215px; z-index: 5;
+    border-radius: 50%; border: 26px solid #6b727a; border-left-color: #d85227;
+    display: grid; place-items: center; box-shadow: inset 0 0 22px #000;
+  }
+  .lower-wheel-core {
+    width: 112px; height: 112px; border-radius: 50%; background: #050a0f;
+    border: 3px solid var(--cyan); display: grid; place-items: center;
+    font-size: 10px; color: var(--cyan); cursor: pointer;
+  }
+  .social-arc {
+    position: absolute; bottom: 230px; right: 64px; z-index: 6;
+    display: flex; flex-direction: column; gap: 6px; font-size: 9.5px;
+  }
+  .social-arc span { cursor: pointer; color: #dce7ed; }
+  .social-arc span:hover { color: var(--orange); }
+
+  .folder-pills {
+    position: absolute; bottom: 130px; right: 98px; width: 295px; z-index: 6;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
+  }
+  .pill-btn {
+    background: #555c64; border: 1px solid #8a949e; color: #fff;
+    font-size: 9px; padding: 3px 9px; cursor: pointer;
+  }
+  .pill-btn:hover { background: var(--cyan); color: #000; border-color: var(--cyan); }
+
+  /* Right-Edge Orange Segmented Volume Bar */
+  .vol-rail {
+    position: absolute; top: 446px; right: 12px; z-index: 6;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .vol-seg {
+    width: 14px; height: 11px; background: #2c3138; border: 1px solid #4d555e; cursor: pointer;
+  }
+  .vol-seg.on { background: var(--orange); box-shadow: 0 0 6px var(--orange); }
+
+  /* Bottom-Right Media Player + Power Dial Dock */
+  .media-dock {
+    position: absolute; bottom: 14px; right: 16px; width: 320px; height: 76px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+  }
+  .media-btns button {
+    background: #3a4048; color: #fff; border: 1px solid #6e7782;
+    width: 24px; height: 22px; font-size: 10px; cursor: pointer; margin-right: 3px;
+  }
+  .media-btns button:hover { border-color: var(--cyan); color: var(--cyan); }
+  .media-bar { width: 165px; height: 5px; background: #1d2228; margin: 5px 0; cursor: pointer; }
+  .media-fill { height: 100%; width: 28%; background: var(--cyan); }
+
+  .dial-pwr {
+    width: 44px; height: 44px; border-radius: 50%; background: #22262b;
+    border: 3px solid #757e88; color: #ff5252; font-size: 16px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .dial-gauge {
+    width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle, #385166, #18232c);
+    border: 4px solid #8a949e; display: grid; place-items: center; font-size: 10px; font-weight: 700;
+  }
+
+  /* Compact Docked AI Command + RGB + Hand Gesture Bar (Bottom-Center) */
+  .ai-dock {
+    position: absolute; bottom: 14px; left: 485px; width: 620px; z-index: 8;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(10, 15, 20, 0.85); border: 1px solid var(--cyan);
+    padding: 4px 8px; box-shadow: 0 0 14px var(--cyan-dim);
+  }
+  .ai-dock input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-size: 11px;
+  }
+  .ai-dock button {
+    background: #1b222a; color: var(--cyan); border: 1px solid var(--cyan);
+    padding: 3px 7px; font-size: 9.5px; cursor: pointer; font-weight: 700;
+  }
+  .ai-dock button.active, .ai-dock button:hover { background: var(--cyan); color: #000; }
+
+  #camPreview {
+    position: absolute; bottom: 96px; right: 345px; width: 132px; height: 92px; z-index: 9;
+    border: 2px solid var(--cyan); display: none; transform: scaleX(-1); object-fit: cover;
+    background: #000;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinRev { to { transform: rotate(-360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .clock-ring, .jarvis-dial::before, .jarvis-dial::after, .arc-reactor::before, .radial-hud::before { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg3d"></canvas>
+
+<div id="stage-wrap">
+<div id="hud">
+  <!-- Gunmetal Chamfered Chassis SVG -->
+  <svg class="bezel-svg" viewBox="0 0 1600 900" fill="none">
+    <path d="M0 0 H1600 V245 L1570 215 V35 H650 L620 12 H105 V85 L0 115 Z" fill="#1e2227" stroke="#535c66" stroke-width="2"/>
+    <path d="M0 140 L34 165 V340 L125 510 V760 L160 870 H245 L260 900 H0 Z" fill="#1e2227" stroke="#535c66" stroke-width="2"/>
+    <path d="M1600 420 L1566 445 V775 L1275 775 L1235 815 V898 H1600 Z" fill="#1e2227" stroke="#535c66" stroke-width="2"/>
+    <rect x="6" y="4" width="1588" height="892" rx="14" stroke="#454d56" stroke-width="3"/>
+  </svg>
+
+  <!-- Top-Left Emblem & User Card -->
+  <div class="emblem" onclick="setAIState('IDLE')" title="Reset JARVIS Core">
+    <svg viewBox="0 0 60 60" width="52" height="52"><polygon points="30,6 50,18 44,50 30,38 16,50 10,18" fill="#1a1410" stroke="#ffb347" stroke-width="2"/></svg>
+  </div>
+  <div class="user-card">
+    <div>
+      <strong style="color:#fff;">Ironman JARVIS</strong><br/>
+      <span style="color:#9eb2bc;">S.H.I.E.L.D. OS</span><br/>
+      <span style="color:var(--orange);">Created By Yash1331</span>
+    </div>
+    <div class="user-avatar">AI</div>
+  </div>
+
+  <!-- Top RAM + Power Strip -->
+  <div class="top-ram">
+    <div>RAM USAGE <span class="big" id="topRamVal">50%</span></div>
+    <div class="mini-bar-row"><span>HDD C:</span><div class="mini-track"><div class="mini-fill" style="width:65%"></div></div></div>
+    <div class="mini-bar-row"><span>HDD D:</span><div class="mini-track"><div class="mini-fill" style="width:88%"></div></div></div>
+  </div>
+
+  <div class="power-bar">
+    <button class="pwr-dot" onclick="setAIState('ALERT')" title="Lock">⏻</button>
+    <button class="pwr-dot" onclick="toggleRGBCycle()" title="RGB Spectrum">✦</button>
+    <button class="pwr-btn" onclick="triggerAction('SHUTDOWN sequence armed.')">SHUTDOWN</button>
+    <button class="pwr-btn" onclick="triggerAction('RESTART sequence armed.')">RESTART</button>
+    <button class="pwr-btn" onclick="triggerAction('LOG OFF standby.')">LOG OFF</button>
+  </div>
+
+  <!-- Recycle Bin + Top Clock -->
+  <div class="recycle-btn" onclick="emptyBin()" title="Click to Empty Recycle Bin">
+    <div class="recycle-badge" id="binCount">23</div>
+    <div style="font-size:34px;line-height:1.1;">♻</div>
+    <div>BIN</div>
+  </div>
+
+  <div class="top-clock">
+    <div class="clock-ring"></div>
+    <div>
+      <div class="clock-time" id="topTime">00:07</div>
+      <div class="clock-sub" id="topDateSub">Wednesday • August 21</div>
+    </div>
+  </div>
+
+  <!-- Top-Right 6 Adobe Tabs -->
+  <div class="adobe-bar">
+    <div class="adobe-tab" onclick="triggerAction('Opening Adobe Photoshop...')"><span class="adobe-ico">Ps</span>Photoshop</div>
+    <div class="adobe-tab" onclick="triggerAction('Opening 3DS Tool...')"><span class="adobe-ico">3D</span>3DS Tool</div>
+    <div class="adobe-tab" onclick="triggerAction('Opening COLL Editor...')"><span class="adobe-ico">CL</span>COLL ED</div>
+    <div class="adobe-tab" onclick="triggerAction('Opening Dev Tool Kit...')"><span class="adobe-ico">TK</span>Tool Kit</div>
+    <div class="adobe-tab" onclick="triggerAction('Opening Adobe Audition...')"><span class="adobe-ico">Au</span>Audition</div>
+    <div class="adobe-tab" onclick="triggerAction('Opening Media Encoder...')"><span class="adobe-ico">Me</span>Encoder</div>
+  </div>
+
+  <!-- Big Top-Right Date -->
+  <div class="big-date">
+    <div class="num" id="bigDay">21</div>
+    <span class="mon" id="bigMonth">AUGUST</span>
+    <div class="wk" id="bigWeek">WEDNESDAY</div>
+  </div>
+
+  <!-- Left Rail -->
+  <div class="bridge-label" onclick="toggleGestureControl()">BRIDGE CONTROL</div>
+
+  <!-- Left 6 Slanted App Tabs -->
+  <div class="left-launchers">
+    <div class="app-tab" onclick="triggerAction('Launching Google Chrome...')"><span class="app-badge">C</span>Chrome</div>
+    <div class="app-tab" onclick="triggerAction('Opening Control Panel...')"><span class="app-badge">⚙</span>Control Panel</div>
+    <div class="app-tab" onclick="triggerAction('Launching VLC Media Player...')"><span class="app-badge">▶</span>VLC Player</div>
+    <div class="app-tab" onclick="triggerAction('Launching Mozilla Firefox...')"><span class="app-badge">F</span>Mozilla Firefox</div>
+    <div class="app-tab" onclick="triggerAction('Opening uTorrent Client...')"><span class="app-badge">µ</span>uTorrent</div>
+    <div class="app-tab" onclick="triggerAction('Launching Skype Comms...')"><span class="app-badge">S</span>Skype</div>
+  </div>
+
+  <!-- Glowing Cyan Notes Panel -->
+  <div class="notes-wrap">
+    <div class="notes-title">Notes</div>
+    <div class="notes-box">
+      <textarea id="notesArea">Click On That + Mark Or Any Text To Edit your Note.
+
+- yash1331</textarea>
+      <button class="notes-plus" onclick="addTimestampNote()" title="Add Timestamped Note">+</button>
+    </div>
+    <div class="bookmarks-link" onclick="triggerAction('Bookmarks panel opened.')">★ Bookmarks</div>
+  </div>
+
+  <!-- SYSTEM Telemetry + Live Network Graph + Calendar + DISK -->
+  <div class="sys-panel">
+    <div class="sec-head">SYSTEM</div>
+    <div class="stat-row">
+      <div class="stat-row-top"><span>CPU Usage</span><span id="cpuPct">31%</span></div>
+      <div class="stat-track"><div class="stat-fill" id="cpuBar" style="width:31%"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-row-top"><span>RAM Usage</span><span id="ramPct">50%</span></div>
+      <div class="stat-track"><div class="stat-fill" id="ramBar" style="width:50%"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-row-top"><span>SWAP Usage</span><span id="swapPct">53%</span></div>
+      <div class="stat-track"><div class="stat-fill" id="swapBar" style="width:53%"></div></div>
+    </div>
+  </div>
+
+  <div class="net-graph-box">
+    <canvas id="netCanvas" width="150" height="42"></canvas>
+    <div class="net-labels">
+      <span>UP <strong id="upSpeed">273.6 kB</strong></span>
+      <span>DN <strong id="dnSpeed">2.7 kB</strong></span>
+    </div>
+  </div>
+
+  <div class="cal-strip" id="calStrip"></div>
+
+  <div class="disk-box">
+    <div class="sec-head">DISK</div>
+    <div class="stat-row">
+      <div class="stat-row-top"><span>C:\</span><span>280.7 / 916.7 GB</span></div>
+      <div class="stat-track"><div class="stat-fill" style="width:31%"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-row-top"><span>D:\</span><span>13.2 / 14.7 GB</span></div>
+      <div class="stat-track"><div class="stat-fill" style="width:89%"></div></div>
+    </div>
+  </div>
+
+  <!-- Bottom-Left JARVIS Dial + Battery + Weather -->
+  <div class="jarvis-dial" onclick="setAIState('LISTENING')" title="Click to Activate AI Listening">
+    <div class="jarvis-core-text">JARVIS</div>
+  </div>
+  <div class="battery-bar">
+    <span>BATTERY</span>
+    <div class="mini-track"><div class="stat-fill" style="width:100%"></div></div>
+    <strong>100%</strong>
+  </div>
+
+  <div class="weather-box">
+    <div style="color:#9eb3be;">Chennai, India</div>
+    <div class="temp">28°C</div>
+    <div style="font-weight:700;color:#fff;">Mostly Cloudy</div>
+    <div>Humidity: 83% • Wind: 8 km/h</div>
+    <div>Sunrise: 06:16 • Sunset: 19:05</div>
+    <div style="margin-top:5px;color:#fff;">Tonight: 26° T-Storms</div>
+    <div>Tomorrow: 29° / 26°</div>
+  </div>
+
+  <!-- Centerpiece: Detailed Iron Man Wireframe SVG -->
+  <svg class="center-ironman" viewBox="0 0 640 580" fill="none">
+    <!-- Helmet Outer & Faceplate -->
+    <path class="wire-cyan" d="M248 45 L320 20 L392 45 L404 165 L376 238 L264 238 L236 165 Z" stroke-width="1.8"/>
+    <path class="wire-cyan" d="M266 56 L320 38 L374 56 L364 115 L320 124 L276 115 Z" stroke-width="1.2" opacity="0.7"/>
+    <path class="wire-cyan" d="M242 152 L280 185 L360 185 L398 152 M276 210 H364" stroke-width="1.3"/>
+    <!-- Glowing Eyes -->
+    <polygon class="wire-cyan-fill" points="256,128 308,138 302,150 262,144"/>
+    <polygon class="wire-cyan-fill" points="384,128 332,138 338,150 378,144"/>
+    <!-- Red Mechanical Collar -->
+    <path class="wire-red" d="M238 232 L274 268 L366 268 L402 232 M254 252 L288 282 L352 282 L386 252" stroke-width="2.2"/>
+    <!-- Wide Armored Shoulders & Chest -->
+    <path class="wire-cyan" d="M236 238 L92 296 L28 386 L62 480 L175 456 L220 538 M404 238 L548 296 L612 386 L578 480 L465 456 L420 538" stroke-width="1.7"/>
+    <path class="wire-cyan" d="M120 315 L230 375 M520 315 L410 375 M155 415 L245 455 M485 415 L395 455" stroke-width="1.1" opacity="0.65"/>
+    <!-- Red Lower Rib Wireframe -->
+    <path class="wire-red" d="M175 456 L218 552 H422 L465 456 M205 510 L250 546 M435 510 L390 546" stroke-width="1.5" opacity="0.85"/>
+  </svg>
+
+  <!-- Arc Reactor Clock Core -->
+  <div class="arc-reactor" onclick="toggleRGBCycle()" title="Click to Toggle RGB Spectrum">
+    <div class="arc-time" id="arcTime">12:07<br/><span style="font-size:10px;">AM</span></div>
+  </div>
+
+  <!-- Power Status + Bottom 3 Gauges -->
+  <div class="power-status" id="statusLine">Currently power level is at 100 percent and holding steady.</div>
+
+  <div class="bottom-gauges">
+    <div class="gauge-item">
+      <div style="text-align:right;">Speed: <span id="gDwn">3.9 kB</span><br/>Total: 653.6 GB</div>
+      <div class="gauge-circle">DWN</div>
+    </div>
+    <div class="gauge-item">
+      <div style="text-align:right;">Used: 2.0 GB<br/>Free: 2.0 GB</div>
+      <div class="gauge-circle">RAM</div>
+    </div>
+    <div class="gauge-item">
+      <div style="text-align:right;">Speed: <span id="gUp">126.7 kB</span><br/>Total: 149.7 GB</div>
+      <div class="gauge-circle">UP</div>
+    </div>
+  </div>
+
+  <!-- Upper-Right Cyan Hex Honeycomb + 13 Web Links -->
+  <div class="hex-links-wrap">
+    <svg viewBox="0 0 110 130" width="104" height="124" fill="none">
+      <g class="wire-cyan" stroke-width="1.4">
+        <polygon points="30,10 44,18 44,34 30,42 16,34 16,18"/>
+        <polygon points="62,10 76,18 76,34 62,42 48,34 48,18"/>
+        <polygon points="46,38 60,46 60,62 46,70 32,62 32,46"/>
+        <polygon points="78,38 92,46 92,62 78,70 64,62 64,46"/>
+        <polygon points="30,66 44,74 44,90 30,98 16,90 16,74"/>
+        <polygon points="62,66 76,74 76,90 62,98 48,90 48,74"/>
+      </g>
+      <circle class="wire-cyan-fill" cx="92" cy="18" r="8" opacity="0.85"/>
+    </svg>
+    <ul class="web-links">
+      <li onclick="triggerAction('Opening Google Search...')">GOOGLE</li>
+      <li onclick="triggerAction('Opening Gmail Inbox...')">GMAIL</li>
+      <li onclick="triggerAction('Opening Facebook...')">FACEBOOK</li>
+      <li onclick="triggerAction('Opening YouTube...')">YOUTUBE</li>
+      <li onclick="triggerAction('Opening IMDb...')">IMDB</li>
+      <li onclick="triggerAction('Opening Web Portal...')">WEB</li>
+      <li onclick="triggerAction('Opening GitHub...')">GITHUB</li>
+      <li onclick="triggerAction('Opening Yahoo...')">YAHOO</li>
+      <li onclick="triggerAction('Opening Wikipedia...')">WIKIPEDIA</li>
+    </ul>
+  </div>
+
+  <!-- Top-Right Glowing Cyan Radial HUD Menu -->
+  <div class="radial-hud">
+    <div class="radial-wings">
+      <button class="radial-btn" onclick="triggerAction('Opening My Computer...')">Computer</button>
+      <button class="radial-btn" onclick="triggerAction('Opening Network Center...')">Network</button>
+      <button class="radial-btn" onclick="triggerAction('Opening U Drive...')">U Drive</button>
+      <button class="radial-btn" onclick="triggerAction('Opening Control Panel...')">Control Panel</button>
+      <button class="radial-btn" onclick="triggerAction('Opening Documents...')">Documents</button>
+      <button class="radial-btn" onclick="triggerAction('Launching Firefox...')">Firefox</button>
+      <button class="radial-btn" onclick="triggerAction('Opening Downloads...')">Downloads</button>
+      <button class="radial-btn" onclick="triggerAction('Launching Chrome...')">Chrome</button>
+      <button class="radial-btn" onclick="triggerAction('Opening Music Library...')">Music</button>
+      <button class="radial-btn" onclick="triggerAction('Opening System Settings...')">Settings</button>
+    </div>
+    <div class="radial-plus" onclick="toggleRGBCycle()" title="Toggle RGB Core">+</div>
+  </div>
+
+  <!-- Mid-Right Compact System Info -->
+  <div class="right-specs">
+    <div style="color:#fff;font-weight:700;">System • YASH1331</div>
+    <div>OS: S.H.I.E.L.D. WebGL2</div>
+    <div>CPU: <span id="rCpu">30</span>% • SWAP: 54%</div>
+    <div>RAM: 51% • Speed: 2.5 GHz</div>
+    <div>IP: 116.73.198.72</div>
+    <div>C Drive: 636.0 GB Free</div>
+    <div>Uptime: <span id="uptimeVal">3h 14m</span></div>
+    <div>Battery charge: 100%</div>
+  </div>
+
+  <!-- Rotating Wireframe Globe -->
+  <div class="globe-box">
+    <canvas id="globeCanvas" width="92" height="92"></canvas>
+    <div style="color:var(--cyan);">28°C • 116.73.198.72</div>
+  </div>
+
+  <!-- Lower-Right Grey/Orange Radial Launcher Wheel -->
+  <div class="lower-wheel">
+    <div class="lower-wheel-core" onclick="toggleGestureControl()" title="Toggle Hand Gesture">HUD CORE</div>
+  </div>
+  <div class="social-arc">
+    <span onclick="triggerAction('Opening Mail...')">● Mail</span>
+    <span onclick="triggerAction('Opening Google...')">● Google</span>
+    <span onclick="triggerAction('Opening DeviantArt...')">● DeviantArt</span>
+    <span onclick="triggerAction('Opening YouTube...')">● YouTube</span>
+    <span onclick="triggerAction('Opening Twitter/X...')">● Twitter</span>
+    <span onclick="triggerAction('Opening Facebook...')">● Facebook</span>
+  </div>
+  <div class="folder-pills">
+    <button class="pill-btn" onclick="triggerAction('Folder: Downloads')">Downloads</button>
+    <button class="pill-btn" onclick="triggerAction('Folder: Dropbox')">Dropbox</button>
+    <button class="pill-btn" onclick="triggerAction('Folder: Music')">Music</button>
+    <button class="pill-btn" onclick="triggerAction('Suite: Rainmeter HUD')">Rainmeter</button>
+    <button class="pill-btn" onclick="triggerAction('Folder: Videos')">Videos</button>
+    <button class="pill-btn" onclick="triggerAction('Folder: Pictures')">Pictures</button>
+    <button class="pill-btn" onclick="triggerAction('Folder: Documents')">Documents</button>
+  </div>
+
+  <!-- Right-Edge Orange Segmented Volume Bar -->
+  <div class="vol-rail" id="volRail"></div>
+
+  <!-- Bottom-Right Media Player + Power/Dial Dock -->
+  <div class="media-dock">
+    <div>
+      <div style="font-size:9px;color:#b8c8d1;" id="mediaTime">0:00 • JARVIS Synth</div>
+      <div class="media-bar"><div class="media-fill" id="mediaFill"></div></div>
+      <div class="media-btns">
+        <button onclick="mediaAction('prev')">⏮</button>
+        <button onclick="mediaAction('play')" id="playBtn">▶</button>
+        <button onclick="mediaAction('stop')">⏹</button>
+        <button onclick="mediaAction('next')">⏭</button>
+      </div>
+    </div>
+    <button class="dial-pwr" onclick="setAIState('ALERT')" title="Alert Mode">⏻</button>
+    <div class="dial-gauge" id="fpsDial">60 FPS</div>
+  </div>
+
+  <!-- Bottom-Center AI Command + RGB + Gesture Dock -->
+  <div class="ai-dock">
+    <input id="cmdInput" type="text" placeholder="Command J.A.R.V.I.S. (AI changes RGB + 3D in real time)..." />
+    <button onclick="runCommand()">EXEC</button>
+    <button id="rgbBtn" onclick="toggleRGBCycle()">RGB</button>
+    <button id="gestBtn" onclick="toggleGestureControl()">GESTURE: OFF</button>
+    <span id="gestStatus" style="font-size:9px;color:var(--cyan);min-width:74px;text-align:right;">IDLE</span>
+  </div>
+  <video id="camPreview" playsinline muted></video>
+</div>
+</div>
+
+<script type="module">
+  import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+  /* 1. Responsive Exact-Ratio Scaling (1600x900) */
+  function fitHUD() {
+    const scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    document.getElementById("hud").style.transform = `scale(${scale})`;
+  }
+  window.addEventListener("resize", fitHUD);
+  fitHUD();
+
+  /* 2. Real-Time AI RGB State Engine */
+  const PRESETS = {
+    IDLE:      { r: 0,   g: 229, b: 255, speed: 0.7, tag: "IDLE" },
+    LISTENING: { r: 0,   g: 255, b: 136, speed: 1.5, tag: "LISTEN" },
+    THINKING:  { r: 185, g: 68,  b: 255, speed: 2.8, tag: "THINK" },
+    ALERT:     { r: 255, g: 48,  b: 60,  speed: 3.4, tag: "ALERT" }
+  };
+  const state = {
+    cur: { r: 0, g: 229, b: 255 }, target: { r: 0, g: 229, b: 255 },
+    cycle: false, hue: 190, speed: 0.7, glow: 1.0, px: 0, py: 0,
+    reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  };
+
+  function hslToRgb(h) {
+    const c = 1, x = 1 - Math.abs(((h / 60) % 2) - 1);
+    let [r, g, b] = h < 60 ? [c,x,0] : h < 120 ? [x,c,0] : h < 180 ? [0,c,x] : h < 240 ? [0,x,c] : h < 300 ? [x,0,c] : [c,0,x];
+    return { r: Math.round(r*255), g: Math.round(g*255), b: Math.round(b*255) };
+  }
+
+  window.setAIState = (name) => {
+    const p = PRESETS[name] || PRESETS.IDLE;
+    state.cycle = false; state.target = { r: p.r, g: p.g, b: p.b }; state.speed = p.speed;
+    document.getElementById("rgbBtn").classList.remove("active");
+    document.getElementById("gestStatus").textContent = p.tag;
+  };
+  window.toggleRGBCycle = () => {
+    state.cycle = !state.cycle; state.speed = state.cycle ? 1.9 : 0.7;
+    document.getElementById("rgbBtn").classList.toggle("active", state.cycle);
+    document.getElementById("gestStatus").textContent = state.cycle ? "RGB FLOW" : "CUSTOM";
+  };
+  window.triggerAction = (msg) => {
+    setAIState("THINKING");
+    document.getElementById("statusLine").textContent = msg;
+    setTimeout(() => setAIState("IDLE"), 1200);
+  };
+  window.runCommand = () => {
+    const el = document.getElementById("cmdInput"), q = el.value.trim();
+    if (!q) return; el.value = "";
+    setAIState("THINKING");
+    document.getElementById("statusLine").textContent = `Processing "${q}" via J.A.R.V.I.S. AI...`;
+    setTimeout(() => {
+      setAIState("LISTENING");
+      document.getElementById("statusLine").textContent = `Completed "${q}" — Power holding steady at 100%.`;
+      setTimeout(() => setAIState("IDLE"), 2200);
+    }, 1300);
+  };
+  document.getElementById("cmdInput").addEventListener("keydown", (e) => { if (e.key === "Enter") runCommand(); });
+
+  /* 3. Interactive Widgets (Notes, Bin, Calendar, Volume, Media, Net Graph, Globe) */
+  const notesEl = document.getElementById("notesArea");
+  if (localStorage.getItem("jarvis_notes")) notesEl.value = localStorage.getItem("jarvis_notes");
+  notesEl.addEventListener("input", () => localStorage.setItem("jarvis_notes", notesEl.value));
+  window.addTimestampNote = () => {
+    notesEl.value += `\n[${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}] New note`;
+    localStorage.setItem("jarvis_notes", notesEl.value);
+  };
+
+  window.emptyBin = () => {
+    document.getElementById("binCount").textContent = "0";
+    triggerAction("Recycle Bin purged — 0 items remaining.");
+  };
+
+  // 7-Day Calendar Strip
+  const calEl = document.getElementById("calStrip");
+  const today = new Date(), days = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+  days.forEach(d => calEl.innerHTML += `<div style="color:#8a9ca6;font-weight:700">${d}</div>`);
+  for (let i = -3; i <= 3; i++) {
+    const dt = new Date(today); dt.setDate(today.getDate() + i);
+    const cls = i === 0 ? "cal-day active" : "cal-day";
+    calEl.innerHTML += `<div class="${cls}" onclick="selectCalDay(this)">${dt.getDate()}</div>`;
+  }
+  window.selectCalDay = (el) => {
+    document.querySelectorAll(".cal-day").forEach(d => d.classList.remove("active"));
+    el.classList.add("active");
+    triggerAction(`Selected calendar day ${el.textContent}.`);
+  };
+
+  // Volume Rail (18 Orange Segments)
+  const volRail = document.getElementById("volRail");
+  let volLevel = 12;
+  function renderVol() {
+    volRail.innerHTML = "";
+    for (let i = 18; i >= 1; i--) {
+      const seg = document.createElement("div");
+      seg.className = "vol-seg" + (i <= volLevel ? " on" : "");
+      seg.onclick = () => { volLevel = i; renderVol(); triggerAction(`Master volume set to ${Math.round(i/18*100)}%.`); };
+      volRail.appendChild(seg);
+    }
+  }
+  renderVol();
+
+  // Media Player
+  let playing = false, mSec = 0;
+  window.mediaAction = (act) => {
+    if (act === "play") { playing = !playing; document.getElementById("playBtn").textContent = playing ? "⏸" : "▶"; }
+    else if (act === "stop") { playing = false; mSec = 0; document.getElementById("playBtn").textContent = "▶"; }
+    else { mSec = 0; triggerAction(act === "next" ? "Next track loaded." : "Previous track loaded."); }
+  };
+  setInterval(() => {
+    if (!playing) return;
+    mSec = (mSec + 1) % 180;
+    document.getElementById("mediaTime").textContent = `${Math.floor(mSec/60)}:${String(mSec%60).padStart(2,"0")} • JARVIS Synth`;
+    document.getElementById("mediaFill").style.width = `${(mSec/180)*100}%`;
+  }, 1000);
+
+  // Live Network Waveform Canvas
+  const netCtx = document.getElementById("netCanvas").getContext("2d");
+  const netHist = Array.from({length: 30}, () => Math.random() * 26 + 6);
+  function drawNet() {
+    netHist.shift(); netHist.push(Math.random() * 28 + 6);
+    netCtx.clearRect(0, 0, 150, 42);
+    netCtx.strokeStyle = `rgb(${Math.round(state.cur.r)},${Math.round(state.cur.g)},${Math.round(state.cur.b)})`;
+    netCtx.lineWidth = 1.4; netCtx.beginPath();
+    netHist.forEach((v, i) => i ? netCtx.lineTo(i*5.1, 40 - v) : netCtx.moveTo(0, 40 - v));
+    netCtx.stroke();
+  }
+
+  // Wireframe Globe Canvas
+  const gCtx = document.getElementById("globeCanvas").getContext("2d");
+  let gRot = 0;
+  function drawGlobe() {
+    gRot += 0.02;
+    gCtx.clearRect(0, 0, 92, 92);
+    gCtx.strokeStyle = `rgba(${Math.round(state.cur.r)},${Math.round(state.cur.g)},${Math.round(state.cur.b)},0.8)`;
+    gCtx.lineWidth = 1;
+    gCtx.beginPath(); gCtx.arc(46, 46, 36, 0, Math.PI * 2); gCtx.stroke();
+    for (let i = -2; i <= 2; i++) {
+      const rx = Math.abs(Math.sin(gRot + i * 0.6)) * 36;
+      gCtx.beginPath(); gCtx.ellipse(46, 46, rx, 36, 0, 0, Math.PI * 2); gCtx.stroke();
+      gCtx.beginPath(); gCtx.ellipse(46, 46 + i * 11, Math.sqrt(Math.max(0, 36*36 - (i*11)*(i*11))), 5, 0, 0, Math.PI * 2); gCtx.stroke();
+    }
+  }
+
+  /* 4. Three.js Real-Time 3D WebGL Background (PBR + GLSL Shader Grid + Particles) */
+  let renderer, scene, camera, coreGroup, particles, gridMat, accentLight;
+  function init3D() {
+    const canvas = document.getElementById("bg3d");
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+    catch { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, 0.065);
+    camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.2, 10);
+
+    scene.add(new THREE.AmbientLight(0x1a2630, 1));
+    accentLight = new THREE.PointLight(0x00e5ff, 5, 28);
+    accentLight.position.set(0, 0, 4);
+    scene.add(accentLight);
+
+    coreGroup = new THREE.Group();
+    const pbrMat = new THREE.MeshStandardMaterial({
+      color: 0x0c161e, metalness: 0.9, roughness: 0.2,
+      emissive: new THREE.Color(0x00e5ff), emissiveIntensity: 0.7, wireframe: true
+    });
+    coreGroup.add(
+      new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.02, 12, 84), pbrMat),
+      new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.015, 12, 84), pbrMat)
+    );
+    coreGroup.children[1].rotation.x = Math.PI / 2.6;
+    scene.add(coreGroup);
+
+    gridMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x00e5ff) } },
+      vertexShader: `
+        uniform float uTime; varying vec2 vUv;
+        void main() {
+          vUv = uv; vec3 p = position;
+          p.z += sin(p.x * 0.6 + uTime) * 0.18 + cos(p.y * 0.6 + uTime) * 0.18;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor; varying vec2 vUv;
+        void main() {
+          vec2 g = abs(fract(vUv * 28.0 - 0.5) - 0.5) / fwidth(vUv * 28.0);
+          float l = 1.0 - min(min(g.x, g.y), 1.0);
+          float f = smoothstep(0.6, 0.05, length(vUv - 0.5));
+          gl_FragColor = vec4(uColor, l * f * 0.4);
+        }`
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 36, 40, 40), gridMat);
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -3.6;
+    scene.add(floor);
+
+    const pos = new Float32Array(600 * 3);
+    for (let i = 0; i < pos.length; i++) pos[i] = (Math.random() - 0.5) * 24;
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x00e5ff, size: 0.05, transparent: true, opacity: 0.6 }));
+    scene.add(particles);
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener("pointermove", (e) => {
+      state.px = (e.clientX / window.innerWidth - 0.5) * 2;
+      state.py = (e.clientY / window.innerHeight - 0.5) * 2;
+    });
+    animate();
+  }
+
+  let fpsLast = performance.now(), fpsCount = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    fpsCount++;
+    const now = performance.now();
+    if (now - fpsLast >= 1000) {
+      document.getElementById("fpsDial").textContent = `${fpsCount} FPS`;
+      fpsCount = 0; fpsLast = now;
+    }
+
+    if (state.cycle) { state.hue = (state.hue + 0.8) % 360; state.target = hslToRgb(state.hue); }
+    state.cur.r += (state.target.r - state.cur.r) * 0.08;
+    state.cur.g += (state.target.g - state.cur.g) * 0.08;
+    state.cur.b += (state.target.b - state.cur.b) * 0.08;
+    const r = Math.round(state.cur.r), g = Math.round(state.cur.g), b = Math.round(state.cur.b);
+
+    const root = document.documentElement.style;
+    root.setProperty("--r", r); root.setProperty("--g", g); root.setProperty("--b", b);
+    root.setProperty("--glow", state.glow.toFixed(2));
+
+    const c3 = new THREE.Color(`rgb(${r},${g},${b})`);
+    accentLight.color.copy(c3);
+    particles.material.color.copy(c3);
+    gridMat.uniforms.uColor.value.copy(c3);
+    coreGroup.children.forEach(m => m.material.emissive.copy(c3));
+
+    if (!state.reduced) {
+      gridMat.uniforms.uTime.value += 0.015 * state.speed;
+      coreGroup.rotation.z += 0.0025 * state.speed;
+      coreGroup.rotation.y += 0.003 * state.speed;
+      particles.rotation.y += 0.001 * state.speed;
+      drawGlobe();
+    }
+    camera.position.x += (state.px * 1.4 - camera.position.x) * 0.05;
+    camera.position.y += (1.2 - state.py * 0.8 - camera.position.y) * 0.05;
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+  }
+
+  /* 5. MediaPipe Hand Gesture RGB & 3D Parallax Control */
+  let gestOn = false, mpCam = null;
+  function countFingers(lm) {
+    let n = 0;
+    [[8,6],[12,10],[16,14],[20,18]].forEach(([t,p]) => { if (lm[t].y < lm[p].y) n++; });
+    if (Math.abs(lm[4].x - lm[2].x) > 0.06) n++;
+    return n;
+  }
+  window.toggleGestureControl = async () => {
+    const btn = document.getElementById("gestBtn"), vid = document.getElementById("camPreview"), st = document.getElementById("gestStatus");
+    if (gestOn) {
+      gestOn = false; if (mpCam) mpCam.stop(); vid.style.display = "none";
+      btn.textContent = "GESTURE: OFF"; btn.classList.remove("active"); st.textContent = "IDLE"; return;
+    }
+    if (typeof Hands === "undefined" || !navigator.mediaDevices?.getUserMedia) { st.textContent = "NO CAM"; return; }
+    try {
+      const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+      hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.65, minTrackingConfidence: 0.6 });
+      hands.onResults(res => {
+        if (!res.multiHandLandmarks?.length) return;
+        const lm = res.multiHandLandmarks[0], f = countFingers(lm);
+        state.px = (0.5 - lm[9].x) * 2.4; state.py = (lm[9].y - 0.5) * 2.0;
+        state.glow = Math.min(2.0, Math.max(0.6, Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) * 6.5));
+        if (f === 0) setAIState("THINKING");
+        else if (f === 1) { state.cycle = false; state.target = { r:255, g:40, b:60 }; st.textContent = "1F: RED"; }
+        else if (f === 2) { state.cycle = false; state.target = { r:0, g:255, b:136 }; st.textContent = "2F: GREEN"; }
+        else if (f === 3) { state.cycle = false; state.target = { r:0, g:229, b:255 }; st.textContent = "3F: CYAN"; }
+        else if (f >= 5) { state.cycle = true; st.textContent = "5F: RGB"; }
+        else { state.cycle = false; state.target = hslToRgb(Math.round((1 - lm[9].x) * 360)); st.textContent = "4F: HUE"; }
+      });
+      mpCam = new Camera(vid, { onFrame: async () => { if (gestOn) await hands.send({ image: vid }); }, width: 320, height: 240 });
+      gestOn = true; vid.style.display = "block"; btn.textContent = "GESTURE: ON"; btn.classList.add("active"); st.textContent = "TRACKING";
+      await mpCam.start();
+    } catch { gestOn = false; st.textContent = "DENIED"; }
+  };
+
+  /* 6. Real-Time Clock & Telemetry Loops */
+  function tickClock() {
+    const d = new Date(), h24 = String(d.getHours()).padStart(2,"0"), m = String(d.getMinutes()).padStart(2,"0");
+    const h12 = String(d.getHours() % 12 || 12).padStart(2,"0"), ap = d.getHours() >= 12 ? "PM" : "AM";
+    document.getElementById("topTime").textContent = `${h24}:${m}`;
+    document.getElementById("arcTime").innerHTML = `${h12}:${m}<br/><span style="font-size:10px;">${ap}</span>`;
+    document.getElementById("topDateSub").textContent = d.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" });
+    document.getElementById("bigDay").textContent = String(d.getDate()).padStart(2,"0");
+    document.getElementById("bigMonth").textContent = d.toLocaleDateString("en-US", { month:"long" }).toUpperCase();
+    document.getElementById("bigWeek").textContent = d.toLocaleDateString("en-US", { weekday:"long" }).toUpperCase();
+  }
+  setInterval(() => {
+    const cpu = Math.floor(24 + Math.random() * 24), ram = Math.floor(46 + Math.random() * 10);
+    document.getElementById("cpuPct").textContent = `${cpu}%`;
+    document.getElementById("cpuBar").style.width = `${cpu}%`;
+    document.getElementById("rCpu").textContent = cpu;
+    document.getElementById("ramPct").textContent = `${ram}%`;
+    document.getElementById("ramBar").style.width = `${ram}%`;
+    document.getElementById("topRamVal").textContent = `${ram}%`;
+    document.getElementById("gDwn").textContent = `${(2 + Math.random()*12).toFixed(1)} kB`;
+    document.getElementById("gUp").textContent = `${(80 + Math.random()*90).toFixed(1)} kB`;
+    drawNet();
+  }, 1200);
+
+  tickClock(); setInterval(tickClock, 1000);
+  init3D();
+</script>
+</body>
+</html>

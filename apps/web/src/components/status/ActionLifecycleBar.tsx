@@ -26,32 +26,49 @@ export function ActionLifecycleBar({ phase, detail }: ActionLifecycleBarProps) {
   const activeIdx = STEPS.indexOf(phase);
 
   return (
-    <div className="rounded border border-[#00E5FF]/25 bg-[#04070D]/90 p-2.5">
+    <div className="aether-os-inset p-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         {STEPS.map((step, idx) => {
           const reached = !isError && activeIdx >= idx;
           return (
             <div key={step} className="flex items-center gap-1.5">
               <span
-                className={`font-mono-tech rounded px-1.5 py-0.5 text-[9px] uppercase ${
+                className="aether-mono border px-1.5 py-0.5 text-[9px] uppercase"
+                style={
                   reached
-                    ? "bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50"
-                    : "bg-[#080F18] text-[#647D90] border border-[#00E5FF]/10"
-                }`}
+                    ? {
+                        backgroundColor: "rgb(var(--os-accent-rgb) / 0.16)",
+                        color: "rgb(var(--os-accent-rgb))",
+                        borderColor: "rgb(var(--os-accent-rgb) / 0.5)",
+                      }
+                    : {
+                        backgroundColor: "var(--os-bg-surface)",
+                        color: "var(--os-text-muted)",
+                        borderColor: "rgb(var(--os-border-rgb) / 0.18)",
+                      }
+                }
               >
                 {step}
               </span>
-              {idx < STEPS.length - 1 && <span className="text-[10px] text-[#4C687B]">→</span>}
+              {idx < STEPS.length - 1 && (
+                <span className="text-[10px]" style={{ color: "var(--os-text-muted)" }}>
+                  →
+                </span>
+              )}
             </div>
           );
         })}
         {isError && (
-          <span className="font-mono-tech rounded border border-[#FF2A2A]/60 bg-[#FF2A2A]/15 px-2 py-0.5 text-[9px] text-[#FF8A8A]">
+          <span className="aether-mono aether-os-alert-crit px-2 py-0.5 text-[9px]">
             {phase}
           </span>
         )}
       </div>
-      {detail && <p className="font-mono-tech mt-1.5 text-[10px] text-[#8DA6B8]">{detail}</p>}
+      {detail && (
+        <p className="aether-mono mt-1.5 text-[10px]" style={{ color: "var(--os-text-secondary)" }}>
+          {detail}
+        </p>
+      )}
     </div>
   );
 }

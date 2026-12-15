@@ -113,22 +113,22 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Project name (e.g. AETHER Core v2)"
-                className="font-mono-tech w-full rounded-[2px] border border-[#263944] bg-[#05080D] px-3 py-2 text-white"
+                className="aether-mono aether-os-input w-full px-3 py-2"
               />
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Scope & objectives..."
-                className="font-mono-tech w-full rounded-[2px] border border-[#263944] bg-[#05080D] px-3 py-2 text-white"
+                className="aether-mono aether-os-input w-full px-3 py-2"
               />
               <input
                 value={repoName}
                 onChange={(e) => setRepoName(e.target.value)}
                 placeholder="Linked GitHub repo (owner/repo)"
-                className="font-mono-tech w-full rounded-[2px] border border-[#263944] bg-[#05080D] px-3 py-2 text-white"
+                className="aether-mono aether-os-input w-full px-3 py-2"
               />
-              <label className="font-mono-tech block text-[10px] text-[#8BA4B3]">
+              <label className="aether-mono block text-[10px]" style={{ color: "var(--os-text-secondary)" }}>
                 INITIAL PROGRESS: {progress}%
                 <input
                   type="range"
@@ -137,13 +137,14 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
                   value={progress}
                   onChange={(e) => setProgress(Number(e.target.value))}
                   className="mt-1 w-full"
+                  style={{ accentColor: "rgb(var(--os-accent-rgb))" }}
                 />
               </label>
               <button
                 type="submit"
-                className="font-hud flex w-full items-center justify-center gap-1.5 rounded-[2px] border border-[#00D9F5]/70 bg-[#168BFF]/25 py-2 font-semibold text-white"
+                className="aether-mono aether-os-btn-solid flex w-full items-center justify-center gap-1.5 py-2 font-bold"
               >
-                <Plus className="h-3.5 w-3.5 text-[#00D9F5]" /> CREATE PROJECT
+                <Plus className="h-3.5 w-3.5" /> CREATE PROJECT
               </button>
             </form>
           </HUDFrame>
@@ -155,18 +156,18 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
             rightSlot={
               <div className="flex flex-wrap gap-1.5">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute top-2 left-2 h-3 w-3 text-[#506471]" />
+                  <Search className="pointer-events-none absolute top-2 left-2 h-3 w-3" style={{ color: "var(--os-text-muted)" }} />
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Filter..."
-                    className="font-mono-tech rounded-[2px] border border-[#263944] bg-[#05080D] py-1 pr-2 pl-6 text-[10.5px] text-white"
+                    className="aether-mono aether-os-input py-1 pr-2 pl-6 text-[10.5px]"
                   />
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="font-mono-tech rounded-[2px] border border-[#263944] bg-[#05080D] px-2 py-1 text-[10px] text-white"
+                  className="aether-mono aether-os-input px-2 py-1 text-[10px]"
                 >
                   <option value="all">ALL</option>
                   <option value="active">ACTIVE</option>
@@ -182,17 +183,18 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
             ) : (
               <div className="space-y-2.5">
                 {visible.map((p) => (
-                  <div key={p.id} className="rounded-[2px] border border-[#263944] bg-[#090F16] p-3 text-xs">
+                  <div key={p.id} className="aether-os-inset p-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <FolderKanban className="h-4 w-4 text-[#00D9F5]" />
-                        <span className="font-hud font-semibold text-white">{p.name}</span>
+                        <FolderKanban className="h-4 w-4" style={{ color: "rgb(var(--os-accent-rgb))" }} />
+                        <span className="aether-mono font-semibold" style={{ color: "var(--os-text-primary)" }}>{p.name}</span>
                         <span
-                          className={`font-mono-tech rounded-[2px] px-1.5 py-0.5 text-[9px] uppercase ${
+                          className="aether-mono border px-1.5 py-0.5 text-[9px] uppercase"
+                          style={
                             p.status === "active"
-                              ? "bg-[#23D99A]/15 text-[#23D99A]"
-                              : "bg-[#F3B34C]/15 text-[#F3B34C]"
-                          }`}
+                              ? { borderColor: "rgb(var(--os-ok-rgb) / 0.45)", backgroundColor: "rgb(var(--os-ok-rgb) / 0.12)", color: "rgb(var(--os-ok-rgb))" }
+                              : { borderColor: "rgb(var(--os-warn-rgb) / 0.45)", backgroundColor: "rgb(var(--os-warn-rgb) / 0.12)", color: "rgb(var(--os-warn-rgb))" }
+                          }
                         >
                           {p.status}
                         </span>
@@ -201,14 +203,14 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
                         <button
                           type="button"
                           onClick={() => bumpProgress(p, 10)}
-                          className="font-mono-tech rounded-[2px] border border-[#00D9F5]/45 px-2 py-0.5 text-[10px] text-[#00D9F5]"
+                          className="aether-mono aether-os-btn-primary px-2 py-0.5 text-[10px]"
                         >
                           +10%
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleStatus(p)}
-                          className="font-mono-tech rounded-[2px] border border-[#263944] px-2 py-0.5 text-[10px] text-[#8BA4B3]"
+                          className="aether-mono aether-os-btn-ghost px-2 py-0.5 text-[10px]"
                         >
                           {p.status === "active" ? "PAUSE" : "RESUME"}
                         </button>
@@ -216,23 +218,26 @@ export function ProjectsPage({ onLockedError }: { onLockedError: (r: string) => 
                           type="button"
                           aria-label={`Delete project ${p.name}`}
                           onClick={() => removeProject(p)}
-                          className="rounded-[2px] border border-[#FF515B]/45 p-1 text-[#FF515B]"
+                          className="aether-os-btn-crit p-1"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
-                    {p.description && <p className="mt-1 text-[11px] text-[#8BA4B3]">{p.description}</p>}
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#05080D]">
+                    {p.description && <p className="mt-1 text-[11px]" style={{ color: "var(--os-text-secondary)" }}>{p.description}</p>}
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: "rgb(var(--os-border-rgb) / 0.16)" }}>
                       <div
                         className="h-full"
-                        style={{ width: `${p.progress_pct}%`, background: "linear-gradient(90deg, #168BFF, #00D9F5)" }}
+                        style={{
+                          width: `${p.progress_pct}%`,
+                          background: "linear-gradient(90deg, rgb(var(--os-accent-sec-rgb)), rgb(var(--os-accent-rgb)))",
+                        }}
                       />
                     </div>
-                    <div className="font-mono-tech mt-1.5 flex flex-wrap justify-between text-[10px] text-[#506471]">
+                    <div className="aether-mono mt-1.5 flex flex-wrap justify-between text-[10px]" style={{ color: "var(--os-text-muted)" }}>
                       <span>{p.progress_pct}% COMPLETE</span>
                       {p.repo_full_name && (
-                        <span className="text-[#00D9F5]">
+                        <span style={{ color: "rgb(var(--os-accent-rgb))" }}>
                           <GitBranch className="mr-1 inline h-3 w-3" />
                           {p.repo_full_name}
                         </span>

@@ -63,8 +63,8 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
         badge="SAFE INSPECTION"
       >
         <div className="overflow-x-auto">
-          <table className="font-mono-tech w-full text-left text-xs">
-            <thead className="border-b border-[#263944] text-[10px] text-[#8BA4B3]">
+          <table className="aether-mono w-full text-left text-xs">
+            <thead className="border-b text-[10px]" style={{ borderColor: "rgb(var(--os-border-rgb) / 0.24)", color: "var(--os-text-secondary)" }}>
               <tr>
                 <th className="py-2 pr-3">REPOSITORY</th>
                 <th className="pr-3">DOMAIN</th>
@@ -75,12 +75,12 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
             </thead>
             <tbody>
               {WORKSPACE_EVALUATIONS.map((row) => (
-                <tr key={row.repo} className="border-b border-[#263944]/40 text-[#EAF7FC]">
-                  <td className="py-2 pr-3 font-semibold text-[#00D9F5]">{row.repo}</td>
+                <tr key={row.repo} className="border-b" style={{ borderColor: "rgb(var(--os-border-rgb) / 0.14)", color: "var(--os-text-primary)" }}>
+                  <td className="py-2 pr-3 font-semibold" style={{ color: "rgb(var(--os-accent-rgb))" }}>{row.repo}</td>
                   <td className="pr-3">{row.category}</td>
-                  <td className="pr-3 text-[#23D99A]">{row.license}</td>
+                  <td className="pr-3" style={{ color: "rgb(var(--os-ok-rgb))" }}>{row.license}</td>
                   <td className="pr-3">{row.status}</td>
-                  <td className="text-[#8BA4B3]">{row.notes}</td>
+                  <td style={{ color: "var(--os-text-secondary)" }}>{row.notes}</td>
                 </tr>
               ))}
             </tbody>
@@ -94,7 +94,7 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
           <select
             value={selectedA}
             onChange={(e) => setSelectedA(e.target.value)}
-            className="font-mono-tech rounded-[2px] border border-[#263944] bg-[#05080D] px-3 py-2 text-xs text-white"
+            className="aether-mono aether-os-input px-3 py-2 text-xs"
           >
             {WORKSPACE_EVALUATIONS.map((r) => (
               <option key={r.repo} value={r.repo}>{r.repo}</option>
@@ -103,7 +103,7 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
           <select
             value={selectedB}
             onChange={(e) => setSelectedB(e.target.value)}
-            className="font-mono-tech rounded-[2px] border border-[#263944] bg-[#05080D] px-3 py-2 text-xs text-white"
+            className="aether-mono aether-os-input px-3 py-2 text-xs"
           >
             {WORKSPACE_EVALUATIONS.map((r) => (
               <option key={r.repo} value={r.repo}>{r.repo}</option>
@@ -112,10 +112,10 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {[itemA, itemB].map((it) => (
-            <div key={it.repo} className="rounded-[2px] border border-[#263944] bg-[#090F16] p-3 text-xs">
-              <div className="font-hud text-sm text-[#00D9F5]">{it.repo}</div>
-              <div className="font-mono-tech mt-1 text-[10px] text-[#23D99A]">LICENSE: {it.license} · {it.status}</div>
-              <p className="mt-2 text-[#8BA4B3]">{it.notes}</p>
+            <div key={it.repo} className="aether-os-inset p-3 text-xs">
+              <div className="aether-mono text-sm font-semibold" style={{ color: "rgb(var(--os-accent-rgb))" }}>{it.repo}</div>
+              <div className="aether-mono mt-1 text-[10px]" style={{ color: "rgb(var(--os-ok-rgb))" }}>LICENSE: {it.license} · {it.status}</div>
+              <p className="mt-2" style={{ color: "var(--os-text-secondary)" }}>{it.notes}</p>
             </div>
           ))}
         </div>
@@ -133,20 +133,20 @@ export function RepositoryEngineeringLabPage({ onLockedError }: { onLockedError:
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {bookmarks.map((b) => (
-              <div key={b.id} className="rounded-[2px] border border-[#263944] bg-[#090F16] p-3 text-xs">
+              <div key={b.id} className="aether-os-inset p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-hud font-semibold text-[#00D9F5]">{b.full_name}</span>
+                  <span className="aether-mono font-semibold" style={{ color: "rgb(var(--os-accent-rgb))" }}>{b.full_name}</span>
                   <button
                     type="button"
                     aria-label={`Delete bookmark ${b.full_name}`}
                     onClick={() => removeBookmark(b.id, b.full_name)}
-                    className="text-[#FF515B] hover:text-white"
+                    style={{ color: "rgb(var(--os-crit-rgb))" }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="mt-1 text-[#8BA4B3]">{b.description}</p>
-                <div className="font-mono-tech mt-2 flex items-center gap-2 text-[10px] text-[#23D99A]">
+                <p className="mt-1" style={{ color: "var(--os-text-secondary)" }}>{b.description}</p>
+                <div className="aether-mono mt-2 flex items-center gap-2 text-[10px]" style={{ color: "rgb(var(--os-ok-rgb))" }}>
                   <ShieldCheck className="h-3 w-3" /> {b.language} · {b.license_spdx} · ★ {b.stars}
                 </div>
               </div>

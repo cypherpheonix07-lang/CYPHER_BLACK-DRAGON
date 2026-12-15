@@ -1,45 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { parseModuleFromHash, syncHashToModule } from "./app/router";
-import { AuthPortal } from "./components/AuthPortal";
-import { CommandPalette, NotificationCenter } from "./components/console/SystemConsolePrimitives";
-import { TopNavigation } from "./components/navigation/TopNavigation";
-import { ParticleBackground } from "./components/ParticleBackground";
-import { SidebarNav } from "./components/SidebarNav";
-import { ALL_MODULES, TacticalDock } from "./components/TacticalDock";
-import { CommandCentreView } from "./modules/CommandCentreView";
-import {
-  CalendarCommandView,
-  DeviceEcosystemView,
-  DigitalIntegrationsView,
-  GmailCommandView,
-  SmartHomeView,
-} from "./modules/EcosystemModules";
-import {
-  AgentCommandView,
-  AiAssistantView,
-  PersonalMemoryView,
-} from "./modules/IntelligenceModules";
-import { GestureIntelligenceView, VoiceIntelligenceView } from "./modules/MultimodalModules";
-import {
-  ActivityTimelineView,
-  AutomationStudioView,
-  BrowserControlView,
-  FileIntelligenceView,
-  SettingsAdminView,
-} from "./modules/OperationsModules";
-import { FaceRecognitionView, SecuritySentinelView } from "./modules/SentinelModules";
-import { AiProvidersPage } from "./pages/AiProvidersPage";
-import { ApiTestingLabPage } from "./pages/ApiTestingLabPage";
-import { GitHubExplorerPage } from "./pages/GitHubExplorerPage";
-import { ProjectsPage } from "./pages/ProjectsPage";
-import { RepositoryEngineeringLabPage } from "./pages/RepositoryEngineeringLabPage";
-import { LiveConsolePage, SystemMonitorPage } from "./pages/SystemAndConsolePages";
+import { OsAuthScreen } from "./app/OsAuthScreen";
+import { useAgentStore } from "./stores/cognitiveAgentStore";
 import { apiRequest, getStoredToken, setStoredToken } from "./services/api";
+import { cognitiveOsApi } from "./services/cognitiveOsApi";
 import { realtimeManager } from "./services/realtime/connectionManager";
 import { useHudStore } from "./stores/hudStore";
-import { SceneTransition } from "./three";
 import type {
   LiveTelemetry,
   ModuleId,
@@ -48,6 +14,8 @@ import type {
   SystemCapabilities,
   UserProfileInfo,
 } from "./types/aether";
+
+const LazyCognitiveOsWorkspace = lazy(() => import("./app/CognitiveOsWorkspace"));
 
 interface MeResponse {
   user: UserProfileInfo;
@@ -61,59 +29,51 @@ interface MeResponse {
 
 export function App() {
   const [user, setUser] = useState<UserProfileInfo | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getStoredToken()));
   const [isLocked, setIsLocked] = useState(false);
   const [lockReason, setLockReason] = useState<string | undefined>(undefined);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [perspective3D, setPerspective3D] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [performanceMode, setPerformanceMode] = useState(false);
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
+  const [specialistsCount, setSpecialistsCount] = useState(5);
+  const [activeSessionsCount, setActiveSessionsCount] = useState(1);
 
   const {
     activeModule,
     coreState,
     telemetry,
     sentinel,
-    qualityTierOverride,
-    sidebarCollapsed,
-    immersiveMode,
     commandPaletteOpen,
-    accentColor,
     wsStatus,
-    wsLastUpdatedAt,
-    wsError,
-    notifications,
     setActiveModule,
     setCoreState,
     setTelemetry,
     setSentinel,
     setProviderHealth,
-    setSidebarCollapsed,
-    setImmersiveMode,
     setCommandPaletteOpen,
     setWsConnection,
     pushRealtimeEvent,
     pushNotification,
-    markNotificationsRead,
   } = useHudStore();
 
   const navigateTo = useCallback(
     (mod: ModuleId) => {
-      setActiveModule(mod);
-      syncHashToModule(mod);
-      setDrawerOpen(false);
-      setMobileMenuOpen(false);
+      const target = mod === "hud" ? "command-centre" : mod;
+      setActiveModule(target);
+      syncHashToModule(target);
     },
     [setActiveModule]
   );
 
   useEffect(() => {
     const initial = parseModuleFromHash();
-    setActiveModule(initial);
-    const onHashChange = () => setActiveModule(parseModuleFromHash());
+    setActiveModule(initial === "hud" ? "command-centre" : initial);
+    const onHashChange = () => {
+      const next = parseModuleFromHash();
+      setActiveModule(next === "hud" ? "command-centre" : next);
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -142,17 +102,28 @@ export function App() {
     [setCoreState, pushNotification]
   );
 
-  const loadSession = useCallback(async () => {
-    setAuthLoading(true);
-    apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
-      .then((caps) => setCapabilities(caps))
+  const refreshOverviewCounts = useCallback(() => {
+    cognitiveOsApi
+      .getOverview(handleLockedError)
+      .then((ov) => {
+        setPendingApprovalsCount(ov.fleet.pending_approvals);
+        setSpecialistsCount(ov.fleet.specialists_count || 5);
+        setActiveSessionsCount(ov.active_sessions || 1);
+      })
       .catch(() => {});
+  }, [handleLockedError]);
 
+  const loadSession = useCallback(async () => {
     if (!getStoredToken()) {
       setUser(null);
       setAuthLoading(false);
       return;
     }
+
+    setAuthLoading(true);
+    apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
+      .then((caps) => setCapabilities(caps))
+      .catch(() => {});
 
     try {
       const me = await apiRequest<MeResponse>("/api/v1/auth/me");
@@ -170,17 +141,26 @@ export function App() {
       apiRequest<{ providers: ProviderHealthSnapshot[] }>("/api/v1/providers/health")
         .then((h) => setProviderHealth(h.providers))
         .catch(() => {});
+      refreshOverviewCounts();
     } catch {
       setStoredToken(null);
       setUser(null);
     } finally {
       setAuthLoading(false);
     }
-  }, [setCoreState, setSentinel, setProviderHealth]);
+  }, [setCoreState, setSentinel, setProviderHealth, refreshOverviewCounts]);
 
   useEffect(() => {
-    loadSession();
+    if (!getStoredToken()) return;
+    queueMicrotask(() => {
+      void loadSession();
+    });
   }, [loadSession]);
+
+  useEffect(() => {
+    if (!user) return;
+    refreshOverviewCounts();
+  }, [user, activeModule, refreshOverviewCounts]);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -232,6 +212,40 @@ export function App() {
           severity: env.event === "security.alert.created" ? "critical" : "info",
           timestamp: env.timestamp,
         });
+      } else if (
+        env.event === "user_message_received" ||
+        env.event === "intent_classified" ||
+        env.event === "task_created" ||
+        env.event === "agent_selected" ||
+        env.event === "agent_started" ||
+        env.event === "agent_progress" ||
+        env.event === "approval_required" ||
+        env.event === "tool_completed" ||
+        env.event === "agent_completed" ||
+        env.event === "response_generated" ||
+        env.event === "task_cancelled"
+      ) {
+        const store = useAgentStore.getState();
+        const agentId = String(env.payload.agent_id || "personal_assistant");
+        if (env.event === "approval_required") {
+          store.setState("alert");
+          store.setStatusBanner(`Approval required (${agentId}): ${String(env.payload.action || "pending")}`);
+          refreshOverviewCounts();
+        } else if (env.event === "task_cancelled") {
+          store.setState("idle");
+          store.setStatusBanner(`Task cancelled by operator (${agentId}).`);
+          refreshOverviewCounts();
+        } else if (env.event === "agent_completed" || env.event === "response_generated") {
+          store.setState("idle");
+          store.setStatusBanner(`Agent ${agentId} completed via ${String(env.payload.provider || "gateway")}.`);
+          refreshOverviewCounts();
+        } else {
+          store.setState("thinking");
+          store.triggerModuleEvent(0, agentId, `${env.event} (${String(env.payload.status || "running")})`);
+          if (env.event === "task_created") {
+            refreshOverviewCounts();
+          }
+        }
       }
     });
 
@@ -254,6 +268,7 @@ export function App() {
     setProviderHealth,
     setCoreState,
     handleLockedError,
+    refreshOverviewCounts,
   ]);
 
   const handleManualLock = async () => {
@@ -299,205 +314,62 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="hud-micro-grid flex min-h-screen items-center justify-center">
-        <div className="font-hud animate-pulse text-sm tracking-[0.28em] text-[#00D9F5]">
-          INITIALIZING AETHER COMMAND CORE...
-        </div>
+      <div
+        className="aether-mono flex min-h-screen items-center justify-center text-xs tracking-[0.26em]"
+        style={{ backgroundColor: "var(--os-bg-canvas)", color: "rgb(var(--os-accent-rgb))" }}
+      >
+        INITIALIZING AETHER COGNITIVE OS...
       </div>
     );
   }
 
   if (!user) {
-    return <AuthPortal mode="login" onAuthenticated={loadSession} />;
+    return <OsAuthScreen onAuthenticated={loadSession} />;
   }
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
   return (
-    <div className="hud-micro-grid relative min-h-screen overflow-x-hidden text-[#EAF7FC]">
-      <ParticleBackground
-        enabled={immersiveMode}
+    <Suspense
+      fallback={
+        <div
+          className="aether-mono flex min-h-screen items-center justify-center text-xs tracking-[0.26em]"
+          style={{ backgroundColor: "var(--os-bg-canvas)", color: "rgb(var(--os-accent-rgb))" }}
+        >
+          LOADING COGNITIVE WORKSPACE...
+        </div>
+      }
+    >
+      <LazyCognitiveOsWorkspace
+        user={user}
+        activeModule={activeModule}
+        telemetry={telemetry}
+        sentinel={sentinel}
+        capabilities={capabilities}
+        coreState={coreState}
+        wsStatus={wsStatus}
+        commandPaletteOpen={commandPaletteOpen}
+        isLocked={isLocked}
+        lockReason={lockReason}
+        perspective3D={perspective3D}
         reducedMotion={reducedMotion}
         performanceMode={performanceMode}
-        accentHex={accentColor}
-      />
-
-      {isLocked && (
-        <AuthPortal
-          mode="locked"
-          lockReason={lockReason}
-          graceCountdown={sentinel?.remaining_grace_seconds}
-          userEmail={user.email}
-          onAuthenticated={() => {
-            setIsLocked(false);
-            setLockReason(undefined);
-            setCoreState("IDLE");
-            loadSession();
-          }}
-        />
-      )}
-
-      <CommandPalette
-        open={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onNavigate={navigateTo}
-      />
-
-      <TopNavigation
-        activeModule={activeModule}
-        onNavigate={navigateTo}
-        onOpenMobileMenu={() => setMobileMenuOpen(true)}
-        immersiveMode={immersiveMode}
-        onToggleImmersive={() => setImmersiveMode(!immersiveMode)}
-        wsStatus={wsStatus}
-        wsLastUpdatedAt={wsLastUpdatedAt}
-        wsError={wsError}
-        sentinel={sentinel}
-        unreadCount={unreadCount}
-        onToggleNotifications={() => {
-          setNotifOpen((v) => !v);
-          if (!notifOpen) markNotificationsRead();
+        pendingApprovalsCount={pendingApprovalsCount}
+        specialistsCount={specialistsCount}
+        activeSessionsCount={activeSessionsCount}
+        navigateTo={navigateTo}
+        setCommandPaletteOpen={setCommandPaletteOpen}
+        setCoreState={setCoreState}
+        handleManualLock={handleManualLock}
+        handleLogout={handleLogout}
+        handleLockedError={handleLockedError}
+        handleUpdateUiSettings={handleUpdateUiSettings}
+        onUnlocked={() => {
+          setIsLocked(false);
+          setLockReason(undefined);
+          setCoreState("IDLE");
+          loadSession();
         }}
-        onToggleDrawer={() => setDrawerOpen((v) => !v)}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        onLockNow={handleManualLock}
-        onLogout={handleLogout}
       />
-
-      <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
-
-      {/* All 25 Modules Matrix Drawer */}
-      <AnimatePresence>
-        {drawerOpen && (
-          <motion.div
-            initial={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-            className="relative z-30 border-b border-[#263944] bg-[#090F16]/95 p-4 backdrop-blur-xl"
-          >
-            <div className="mx-auto max-w-[1640px]">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="font-hud text-xs tracking-widest text-[#EAF7FC]">
-                  ALL SYSTEM MODULES ({ALL_MODULES.length})
-                </span>
-                <button type="button" onClick={() => setDrawerOpen(false)} className="text-[#8BA4B3] hover:text-white">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                {ALL_MODULES.map((m) => {
-                  const Icon = m.icon;
-                  const active = m.id === activeModule;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => navigateTo(m.id)}
-                      className={`flex items-center gap-2 rounded-[2px] border px-3 py-2 text-left text-xs transition ${
-                        active
-                          ? "border-[#00D9F5] bg-[#168BFF]/25 text-white"
-                          : "border-[#263944] bg-[#101820] text-[#8BA4B3] hover:border-[#00D9F5]/60 hover:text-white"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-[#00D9F5]" />
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">{m.label}</div>
-                        <div className="font-mono-tech text-[9px] text-[#506471]">{m.group}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Responsive Shell: Left Vertical Sidebar + Active Module Stage */}
-      <div className="relative z-10 mx-auto flex max-w-[1680px] items-start gap-3 px-2 pt-2 sm:px-3">
-        <SidebarNav
-          activeModule={activeModule}
-          collapsed={sidebarCollapsed}
-          mobileOpen={mobileMenuOpen}
-          onSelect={navigateTo}
-          onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-        />
-
-        <main className="min-w-0 flex-1">
-          <SceneTransition transitionKey={activeModule} reducedMotion={reducedMotion}>
-            {activeModule === "command-centre" && (
-              <CommandCentreView
-                user={user}
-                telemetry={telemetry}
-                sentinel={sentinel}
-                capabilities={capabilities}
-                coreState={coreState}
-                setCoreState={setCoreState}
-                perspective3D={perspective3D}
-                reducedMotion={reducedMotion}
-                performanceMode={performanceMode}
-                qualityOverride={qualityTierOverride}
-                onNavigate={navigateTo}
-                onLockNow={handleManualLock}
-                onLockedError={handleLockedError}
-              />
-            )}
-            {activeModule === "ai-assistant" && <AiAssistantView onLockedError={handleLockedError} setCoreState={setCoreState} />}
-            {activeModule === "ai-models" && <AiProvidersPage onLockedError={handleLockedError} onNavigate={navigateTo} />}
-            {activeModule === "api-testing-lab" && <ApiTestingLabPage onLockedError={handleLockedError} />}
-            {activeModule === "agents" && <AgentCommandView onLockedError={handleLockedError} />}
-            {activeModule === "github-explorer" && <GitHubExplorerPage onLockedError={handleLockedError} />}
-            {activeModule === "repo-engineering-lab" && <RepositoryEngineeringLabPage onLockedError={handleLockedError} />}
-            {activeModule === "projects" && <ProjectsPage onLockedError={handleLockedError} />}
-            {activeModule === "voice" && (
-              <VoiceIntelligenceView
-                onLockedError={handleLockedError}
-                setCoreState={setCoreState}
-                onNavigate={navigateTo}
-                onLockTriggered={handleLockedError}
-              />
-            )}
-            {activeModule === "gestures" && <GestureIntelligenceView onLockedError={handleLockedError} onNavigate={navigateTo} />}
-            {activeModule === "face-recognition" && <FaceRecognitionView onLockedError={handleLockedError} />}
-            {activeModule === "security" && (
-              <SecuritySentinelView onLockedError={handleLockedError} onLockTriggered={handleLockedError} sentinel={sentinel} />
-            )}
-            {activeModule === "devices" && <DeviceEcosystemView onLockedError={handleLockedError} />}
-            {activeModule === "smart-home" && <SmartHomeView onLockedError={handleLockedError} />}
-            {activeModule === "gmail" && <GmailCommandView onLockedError={handleLockedError} />}
-            {activeModule === "calendar" && <CalendarCommandView onLockedError={handleLockedError} />}
-            {activeModule === "integrations" && <DigitalIntegrationsView onLockedError={handleLockedError} />}
-            {activeModule === "automation" && <AutomationStudioView onLockedError={handleLockedError} />}
-            {activeModule === "memory" && <PersonalMemoryView onLockedError={handleLockedError} />}
-            {activeModule === "files" && <FileIntelligenceView onLockedError={handleLockedError} />}
-            {activeModule === "browser" && <BrowserControlView onLockedError={handleLockedError} />}
-            {activeModule === "activity" && <ActivityTimelineView onLockedError={handleLockedError} />}
-            {activeModule === "live-console" && <LiveConsolePage />}
-            {activeModule === "analytics" && (
-              <SystemMonitorPage onLockedError={handleLockedError} telemetry={telemetry} capabilities={capabilities} />
-            )}
-            {activeModule === "settings" && (
-              <SettingsAdminView
-                user={user}
-                perspective3D={perspective3D}
-                reducedMotion={reducedMotion}
-                performanceMode={performanceMode}
-                onUpdateUiSettings={handleUpdateUiSettings}
-                onLockedError={handleLockedError}
-              />
-            )}
-          </SceneTransition>
-        </main>
-      </div>
-
-      <TacticalDock
-        activeModule={activeModule}
-        onSelect={navigateTo}
-        drawerOpen={drawerOpen}
-        onToggleDrawer={() => setDrawerOpen((v) => !v)}
-      />
-    </div>
+    </Suspense>
   );
 }
 

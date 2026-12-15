@@ -42,12 +42,16 @@ export async function apiRequest<T>(
     credentials: "include",
   });
 
-  const text = await resp.text();
   let data: unknown = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = { detail: text };
+  if (typeof resp.text === "function") {
+    const text = await resp.text();
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { detail: text };
+    }
+  } else if (typeof (resp as unknown as { json?: () => Promise<unknown> }).json === "function") {
+    data = await (resp as unknown as { json: () => Promise<unknown> }).json();
   }
 
   if (resp.status === 423) {

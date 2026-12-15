@@ -22,9 +22,10 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     testTimeout: 20000,
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
   },
   server: {
-    host: "127.0.0.1",
+    host: "::",
     port: 5173,
     proxy: {
       "/api": {
@@ -35,10 +36,18 @@ export default defineConfig({
         target: "http://127.0.0.1:8420",
         changeOrigin: true,
       },
+      "/ready": {
+        target: "http://127.0.0.1:8420",
+        changeOrigin: true,
+      },
       "/ws": {
         target: "ws://127.0.0.1:8420",
         ws: true,
       },
     },
+  },
+  preview: {
+    host: "::",
+    port: 4173,
   },
 });

@@ -4,11 +4,18 @@ import { LiveConsole } from "../components/console/SystemConsolePrimitives";
 import { HUDFrame } from "../components/hud/HUDFrame";
 import { MetricWidget, StatusIndicator } from "../components/hud/HudPrimitives";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
-import { ConnectionCard, RadialGauge } from "../components/telemetry/TelemetryWidgets";
+import {
+  ConnectionCard,
+  RadialGauge,
+} from "../components/telemetry/TelemetryWidgets";
 import { apiRequest } from "../services/api";
 import { useHudStore } from "../stores/hudStore";
 import { LazySystemTelemetryScene } from "../three";
-import type { LiveTelemetry, ProviderHealthSnapshot, SystemCapabilities } from "../types/aether";
+import type {
+  LiveTelemetry,
+  ProviderHealthSnapshot,
+  SystemCapabilities,
+} from "../types/aether";
 
 export function SystemMonitorPage({
   onLockedError,
@@ -19,21 +26,44 @@ export function SystemMonitorPage({
   telemetry: LiveTelemetry | null;
   capabilities: SystemCapabilities | null;
 }) {
-  const { qualityTierOverride, wsStatus, wsLastUpdatedAt, wsError, providerHealth, setProviderHealth } =
-    useHudStore();
-  const [backendReady, setBackendReady] = useState<{ ready: boolean; database: string; ram_available_gb: number } | null>(
-    null
-  );
-  const [summary, setSummary] = useState({ total: 0, passed: 0, failed: 0, average_latency_ms: 0 });
+  const {
+    qualityTierOverride,
+    wsStatus,
+    wsLastUpdatedAt,
+    wsError,
+    providerHealth,
+    setProviderHealth,
+  } = useHudStore();
+  const [backendReady, setBackendReady] = useState<{
+    ready: boolean;
+    database: string;
+    ram_available_gb: number;
+  } | null>(null);
+  const [summary, setSummary] = useState({
+    total: 0,
+    passed: 0,
+    failed: 0,
+    average_latency_ms: 0,
+  });
   const [refreshing, setRefreshing] = useState(false);
 
   const loadMonitor = useCallback(async () => {
     const [readyRes, histRes, provRes] = await Promise.all([
-      fetch("/ready").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      apiRequest<{ summary: typeof summary }>("/api/v1/providers/test-history", {}, onLockedError).catch(() => ({
+      fetch("/ready")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      apiRequest<{ summary: typeof summary }>(
+        "/api/v1/providers/test-history",
+        {},
+        onLockedError,
+      ).catch(() => ({
         summary: { total: 0, passed: 0, failed: 0, average_latency_ms: 0 },
       })),
-      apiRequest<{ providers: ProviderHealthSnapshot[] }>("/api/v1/providers/health", {}, onLockedError).catch(() => ({
+      apiRequest<{ providers: ProviderHealthSnapshot[] }>(
+        "/api/v1/providers/health",
+        {},
+        onLockedError,
+      ).catch(() => ({
         providers: [],
       })),
     ]);
@@ -43,13 +73,19 @@ export function SystemMonitorPage({
   }, [onLockedError, setProviderHealth]);
 
   useEffect(() => {
-    loadMonitor().catch(() => {});
+    queueMicrotask(() => {
+      loadMonitor().catch(() => {});
+    });
   }, [loadMonitor]);
 
   const refreshSafe = async () => {
     setRefreshing(true);
     try {
-      await apiRequest("/api/v1/providers/health/refresh", { method: "POST" }, onLockedError);
+      await apiRequest(
+        "/api/v1/providers/health/refresh",
+        { method: "POST" },
+        onLockedError,
+      );
       await loadMonitor();
     } finally {
       setRefreshing(false);
@@ -68,26 +104,46 @@ export function SystemMonitorPage({
         <button
           type="button"
           onClick={refreshSafe}
-          className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#00D9F5]/50 bg-[#101820] px-3 py-1 text-[10px] text-[#00D9F5]"
+          className="aether-mono aether-os-btn-primary inline-flex items-center gap-1 px-3 py-1 text-[10px]"
         >
-          <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> REFRESH HEALTH
+          <RefreshCw
+            className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+          />{" "}
+          REFRESH HEALTH
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <HUDFrame title="BACKEND & DB">
           <div className="flex items-center justify-between">
-            <span className="font-hud text-sm font-bold text-[#EAF7FC]">
+            <span
+              className="aether-mono text-sm font-bold"
+              style={{ color: "var(--os-text-primary)" }}
+            >
               {backendReady?.ready ? "ONLINE" : "CHECK"}
             </span>
-            <StatusIndicator state={backendReady?.ready ? "connected" : "disconnected"} />
+            <StatusIndicator
+              state={backendReady?.ready ? "connected" : "disconnected"}
+            />
           </div>
-          <div className="font-mono-tech mt-1 text-[10px] text-[#8BA4B3]">
-            DB: {backendReady?.database ?? "sqlite"} · QUALITY: {qualityTierOverride}
+          <div
+            className="aether-mono mt-1 text-[10px]"
+            style={{ color: "var(--os-text-secondary)" }}
+          >
+            DB: {backendReady?.database ?? "sqlite"} · QUALITY:{" "}
+            {qualityTierOverride}
           </div>
         </HUDFrame>
-        <MetricWidget label="TEST RUNS" value={summary.total} sublabel={`${summary.passed} passed / ${summary.failed} failed`} />
-        <MetricWidget label="AVG API LATENCY" value={`${summary.average_latency_ms} ms`} accent="blue" />
+        <MetricWidget
+          label="TEST RUNS"
+          value={summary.total}
+          sublabel={`${summary.passed} passed / ${summary.failed} failed`}
+        />
+        <MetricWidget
+          label="AVG API LATENCY"
+          value={`${summary.average_latency_ms} ms`}
+          accent="blue"
+        />
         <MetricWidget
           label="SIMULATED DEMO MODE"
           value={capabilities?.simulated_devices_enabled ? "ON" : "OFF"}
@@ -100,17 +156,27 @@ export function SystemMonitorPage({
         <div className="space-y-3 lg:col-span-5">
           <HUDFrame title="SYSTEM RESOURCES (PSUTIL LIVE OR UNAVAILABLE)">
             <div className="grid grid-cols-2 gap-3">
-              <RadialGauge label="CPU" value={telemetry ? telemetry.cpu.percent : null} />
-              <RadialGauge label="MEMORY" value={telemetry ? telemetry.memory.percent : null} />
+              <RadialGauge
+                label="CPU"
+                value={telemetry ? telemetry.cpu.percent : null}
+              />
+              <RadialGauge
+                label="MEMORY"
+                value={telemetry ? telemetry.memory.percent : null}
+              />
             </div>
             <div className="mt-3 space-y-1.5">
               {(telemetry?.top_processes ?? []).slice(0, 5).map((p) => (
                 <div
                   key={p.pid}
-                  className="font-mono-tech flex justify-between rounded-[2px] border border-[#263944] bg-[#090F16] px-2.5 py-1 text-[10.5px]"
+                  className="aether-mono aether-os-inset flex justify-between px-2.5 py-1 text-[10.5px]"
                 >
-                  <span className="truncate text-[#EAF7FC]">{p.name} ({p.pid})</span>
-                  <span className="text-[#00D9F5]">{p.memory_mb} MB</span>
+                  <span className="truncate">
+                    {p.name} ({p.pid})
+                  </span>
+                  <span style={{ color: "rgb(var(--os-accent-rgb))" }}>
+                    {p.memory_mb} MB
+                  </span>
                 </div>
               ))}
             </div>

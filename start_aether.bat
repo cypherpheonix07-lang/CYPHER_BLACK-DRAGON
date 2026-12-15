@@ -15,7 +15,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 echo [AETHER] Applying database migrations...
-".venv\Scripts\alembic.exe" upgrade head
+".venv\Scripts\python.exe" -m alembic upgrade head
 if errorlevel 1 (
     echo [ERROR] Alembic migration failed.
     exit /b 1

@@ -36,3 +36,10 @@ Built with a **Python-first 3.14 multimodal backend** (`backend/aether/main.py` 
 .\.venv\Scripts\python.exe -m mypy --ignore-missing-imports backend services/aether_core
 npm --prefix apps/web run test && npm --prefix apps/web run build
 ```
+
+## J.A.R.V.I.S. Mark-52 Holographic HUD (`apps/web/src/hud/`)
+- **Run HUD:** Launch `npm run dev` (or visit `http://127.0.0.1:5173/` or `#/hud`). For dev-only alignment verification, append `?overlay=1` (automatically stripped in production builds).
+- **RGB Channel Theming:** Open the **RGB Chromatics** palette drawer (`Z3` header) to switch among `Arc Cyan`, `Mark-III Red/Gold`, `Stealth Green`, and `Violet Ops` or adjust live `--rgb-primary` / `--rgb-secondary` / `--rgb-accent` sliders across CSS, SVG, and Three.js shaders with zero reload.
+- **52-Module Registry:** Defined in [`useModuleRegistry.ts`](apps/web/src/hud/hooks/useModuleRegistry.ts) combining the 25 AETHER frontend views, 20 Mark-52 actions, and 7 kernel engines. Invoking any module lights its corresponding tick (`M01`–`M52`) on the chest Arc Reactor ring for 1.5s. Open the Command Palette with `/` or `Ctrl+K`.
+- **Environment Variables:** `VITE_ENABLE_WEBGPU=false`, `VITE_ENABLE_XR=false` (WebGPU/WebXR safely gated off by default). Backend secrets (`GITHUB_TOKEN`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) stay strictly server-side in `.env` and are proxied via `/api/v1/github/profile-repos` and `/api/v1/telemetry/sse`.
+- **Custom 3D Hero Asset:** Place an optional `apps/web/public/models/hero.glb` to augment the procedural wireframe Iron Man bust (graceful procedural SVG + R3F fallback always renders automatically).

@@ -1,0 +1,201 @@
+/* AETHER Cognitive OS Design System — Single Semantic & Channel Token Source */
+
+:root {
+  --os-accent-rgb: 34 211 238;
+  --os-accent-sec-rgb: 56 189 248;
+  --os-warn-rgb: 245 158 11;
+  --os-crit-rgb: 244 63 94;
+  --os-ok-rgb: 35 217 154;
+  --os-border-rgb: 56 189 248;
+  --os-bg-canvas: #02060b;
+  --os-bg-surface: #040a12;
+  --os-bg-elevated: #081320;
+  --os-text-primary: #e6f4fa;
+  --os-text-secondary: #96b3c6;
+  --os-text-muted: #738fa1;
+  --os-on-accent: #02060b;
+  --os-grid-line: rgba(56, 189, 248, 0.055);
+  --os-panel-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.aether-os-root {
+  background-color: var(--os-bg-canvas);
+  color: var(--os-text-primary);
+  font-family: "Inter", "Space Grotesk", system-ui, -apple-system, sans-serif;
+}
+
+.aether-os-grid-bg {
+  background-color: var(--os-bg-canvas);
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgb(var(--os-accent-rgb) / 0.08) 0%, transparent 65%),
+    linear-gradient(to right, var(--os-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--os-grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+.aether-os-panel {
+  position: relative;
+  background-color: var(--os-bg-surface);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.22);
+  box-shadow: var(--os-panel-shadow);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.aether-os-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(135deg, transparent 48%, rgb(var(--os-accent-rgb) / 0.42) 50%, transparent 56%);
+  pointer-events: none;
+}
+
+.aether-os-panel-elevated {
+  background-color: var(--os-bg-elevated);
+  border: 1px solid rgb(var(--os-accent-rgb) / 0.34);
+}
+
+.aether-os-focus:focus-visible {
+  outline: 2px solid rgb(var(--os-accent-rgb));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgb(var(--os-accent-rgb) / 0.22);
+}
+
+.aether-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.aether-os-inset {
+  background-color: var(--os-bg-canvas);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.22);
+  color: var(--os-text-primary);
+}
+
+.aether-os-card {
+  background-color: var(--os-bg-elevated);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.24);
+  color: var(--os-text-primary);
+}
+
+.aether-os-input {
+  background-color: var(--os-bg-canvas);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.28);
+  color: var(--os-text-primary);
+}
+
+.aether-os-input::placeholder {
+  color: var(--os-text-muted);
+}
+
+.aether-os-input:focus {
+  border-color: rgb(var(--os-accent-rgb));
+  outline: none;
+}
+
+.aether-os-btn-primary {
+  background-color: rgb(var(--os-accent-rgb) / 0.16);
+  border: 1px solid rgb(var(--os-accent-rgb) / 0.58);
+  color: rgb(var(--os-accent-rgb));
+}
+
+.aether-os-btn-primary:hover:not(:disabled) {
+  background-color: rgb(var(--os-accent-rgb) / 0.26);
+}
+
+.aether-os-btn-solid {
+  background-color: rgb(var(--os-accent-rgb));
+  color: var(--os-on-accent, #02060b);
+}
+
+.aether-os-btn-ghost {
+  background-color: var(--os-bg-surface);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.28);
+  color: var(--os-text-secondary);
+}
+
+.aether-os-btn-ghost:hover:not(:disabled) {
+  border-color: rgb(var(--os-accent-rgb) / 0.6);
+  color: var(--os-text-primary);
+}
+
+.aether-os-btn-warn {
+  background-color: rgb(var(--os-warn-rgb) / 0.14);
+  border: 1px solid rgb(var(--os-warn-rgb) / 0.5);
+  color: rgb(var(--os-warn-rgb));
+}
+
+.aether-os-btn-crit {
+  background-color: rgb(var(--os-crit-rgb) / 0.14);
+  border: 1px solid rgb(var(--os-crit-rgb) / 0.5);
+  color: rgb(var(--os-crit-rgb));
+}
+
+.aether-os-btn-ok {
+  background-color: rgb(var(--os-ok-rgb) / 0.14);
+  border: 1px solid rgb(var(--os-ok-rgb) / 0.5);
+  color: rgb(var(--os-ok-rgb));
+}
+
+.aether-os-alert-warn {
+  background-color: rgb(var(--os-warn-rgb) / 0.1);
+  border: 1px solid rgb(var(--os-warn-rgb) / 0.42);
+  color: rgb(var(--os-warn-rgb));
+}
+
+.aether-os-alert-crit {
+  background-color: rgb(var(--os-crit-rgb) / 0.1);
+  border: 1px solid rgb(var(--os-crit-rgb) / 0.45);
+  color: rgb(var(--os-crit-rgb));
+}
+
+.aether-os-alert-ok {
+  background-color: rgb(var(--os-ok-rgb) / 0.1);
+  border: 1px solid rgb(var(--os-ok-rgb) / 0.45);
+  color: rgb(var(--os-ok-rgb));
+}
+
+.aether-os-alert-info {
+  background-color: rgb(var(--os-accent-rgb) / 0.1);
+  border: 1px solid rgb(var(--os-accent-rgb) / 0.4);
+  color: var(--os-text-primary);
+}
+
+@keyframes aetherCoreSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes aetherCoreSpinRev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.aether-spin-slow {
+  animation: aetherCoreSpinSlow 36s linear infinite;
+}
+
+.aether-spin-rev {
+  animation: aetherCoreSpinRev 24s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aether-spin-slow,
+  .aether-spin-rev {
+    animation: none !important;
+  }
+  .aether-no-motion-transition * {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}

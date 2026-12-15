@@ -1,14 +1,17 @@
 # Python
 .venv/
 venv/
+ENV/
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
+test-results/
 
 # Node / Frontend
 node_modules/
@@ -18,8 +21,8 @@ apps/web/.vite/
 
 # Local Data & Secrets (NEVER commit secrets or local databases)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 data/
 *.db
 *.sqlite
@@ -32,8 +35,11 @@ token.json
 # Rust / Tauri
 apps/desktop/src-tauri/target/
 
-# Logs & OS
+# Logs, IDE & OS
 logs/
 *.log
+.review/
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db

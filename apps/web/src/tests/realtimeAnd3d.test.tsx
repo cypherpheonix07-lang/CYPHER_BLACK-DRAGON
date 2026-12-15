@@ -1,13 +1,20 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseModuleFromHash } from "../app/router";
-import { AetherCore } from "../components/AetherCore";
-import { SidebarNav } from "../components/SidebarNav";
+import { RadialFleetCore } from "../components/os/RadialFleetCore";
+import { AetherOsShell } from "../components/os/AetherOsShell";
+import { OverviewHub } from "../pages/os/OverviewHub";
 import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
-import { CommandCentreView } from "../modules/CommandCentreView";
+import { processHandLandmarksForRgb } from "../hooks/useHandGestureRgb";
 import { GestureIntelligenceView } from "../modules/MultimodalModules";
+import {
+  fetchIntegrationConfigStatus,
+  mapClassificationToStatusIndicator,
+  testAllIntegrationProviders,
+} from "../services/integrationServer";
 import { RealtimeConnectionManager } from "../services/realtime/connectionManager";
+import { useAetherThemeStore } from "../stores/aetherThemeStore";
 import { useHudStore } from "../stores/hudStore";
 import { resolveQualityTier, type GraphicsCapabilities } from "../three/gpuDetect";
 import { parseIncomingWsMessage } from "../types/events";
@@ -147,85 +154,64 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     expect(resolveQualityTier(goodGpuCaps, "AUTO", true)).toBe("FALLBACK");
   });
 
-  it("parses valid hash routes and navigates cleanly in SidebarNav", () => {
+  it("parses valid hash routes and navigates via AetherOsShell across 6 Cognitive OS hubs", () => {
     expect(parseModuleFromHash("#/gestures")).toBe("gestures");
+    expect(parseModuleFromHash("#/approvals")).toBe("approvals");
+    expect(parseModuleFromHash("#/tasks")).toBe("tasks");
+    expect(parseModuleFromHash("#/schedules")).toBe("schedules");
+    expect(parseModuleFromHash("#/usage")).toBe("usage");
     expect(parseModuleFromHash("#/nonexistent-view")).toBe("command-centre");
 
-    const onSelect = vi.fn();
+    const onNavigate = vi.fn();
     render(
-      <SidebarNav
-        activeModule="voice"
-        collapsed={false}
-        mobileOpen={false}
-        onSelect={onSelect}
-        onToggleCollapsed={() => {}}
-        onCloseMobile={() => {}}
-      />
+      <AetherOsShell
+        user={{
+          id: "u1",
+          email: "op@aether.local",
+          username: "op",
+          role: "admin",
+          display_name: "Operator",
+          callsign: "CIPHER",
+        }}
+        activeModule="command-centre"
+        wsStatus="connected"
+        pendingApprovalsCount={2}
+        specialistsCount={5}
+        activeSessionsCount={1}
+        sentinel={null}
+        onNavigate={onNavigate}
+        onOpenPalette={() => {}}
+        onLockNow={() => {}}
+        onLogout={() => {}}
+      >
+        <div>Stage Content</div>
+      </AetherOsShell>
     );
-    const voiceBtn = screen.getByTitle("Voice Intelligence");
-    expect(voiceBtn.getAttribute("aria-current")).toBe("page");
+
+    expect(screen.getByText("AETHER OS")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Primary Cognitive OS Navigation" })).toBeTruthy();
+
     act(() => {
-      fireEvent.click(screen.getByTitle("Calendar Command"));
+      fireEvent.click(screen.getAllByRole("button", { name: /AGENTS/i })[0]);
     });
-    expect(onSelect).toHaveBeenCalledWith("calendar");
+    expect(onNavigate).toHaveBeenCalledWith("agents");
   });
 
-  it("shows honest AUDIO IDLE bar when idle and MIC ACTIVE when listening", () => {
-    const { rerender } = render(
-      <AetherCore
+  it("renders RadialFleetCore cleanly and updates preferredChatAgent handoff", () => {
+    const { container } = render(
+      <RadialFleetCore
+        activeAgents={2}
+        totalAgents={5}
+        pendingApprovals={1}
+        runningTasks={2}
         coreState="IDLE"
-        activeModel="aether-offline-v1"
-        taskTitle="Standby"
-        deviceCount={2}
-        cpuPercent={10}
-        audioLevel={0}
-        sentinelState="SECURE"
-        reducedMotion={true}
       />
     );
-    expect(screen.getByText("AUDIO IDLE")).toBeTruthy();
+    expect(container.querySelector("svg")).toBeTruthy();
 
-    rerender(
-      <AetherCore
-        coreState="LISTENING"
-        activeModel="aether-offline-v1"
-        taskTitle="Listening"
-        deviceCount={2}
-        cpuPercent={10}
-        audioLevel={0.6}
-        sentinelState="SECURE"
-        reducedMotion={true}
-      />
-    );
-    expect(screen.getByText("MIC ACTIVE")).toBeTruthy();
-  });
-
-  it("defaults to Standard Mode and explicitly toggles Immersive 3D Mode", () => {
-    useHudStore.getState().setImmersiveMode(false);
-    render(
-      <AetherCore
-        coreState="IDLE"
-        activeModel="aether-offline-v1"
-        taskTitle="Standby"
-        deviceCount={2}
-        cpuPercent={12}
-        audioLevel={0}
-        sentinelState="SECURE"
-        reducedMotion={true}
-      />
-    );
-    const toggleBtn = screen.getByRole("button", { name: /ENTER IMMERSIVE 3D/i });
-    expect(toggleBtn.getAttribute("aria-pressed")).toBe("false");
-    act(() => {
-      fireEvent.click(toggleBtn);
-    });
-    expect(useHudStore.getState().immersiveMode).toBe(true);
-    expect(screen.getByRole("button", { name: /EXIT IMMERSIVE 3D/i })).toBeTruthy();
-
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /EXIT IMMERSIVE 3D/i }));
-    });
-    expect(useHudStore.getState().immersiveMode).toBe(false);
+    useHudStore.getState().setPreferredChatAgent("coding_agent");
+    expect(useHudStore.getState().preferredChatAgent).toBe("coding_agent");
+    useHudStore.getState().setPreferredChatAgent("");
   });
 
   it("keeps laptop camera off by default, stops cleanly, and handles denied permissions", async () => {
@@ -244,6 +230,7 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
       vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
+        text: async () => JSON.stringify({ profiles: [] }),
         json: async () => ({ profiles: [] }),
       })
     );
@@ -276,19 +263,56 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     );
   });
 
-  it("renders CommandCentre layout, ReactorCore radial segments, and RadialLauncher controls", async () => {
+  it("renders redesigned Cognitive OS OverviewHub with RadialFleetCore, spend trend, and agent navigation", async () => {
     const onNavigate = vi.fn();
+    const overviewPayload = {
+      fleet: {
+        total_agents: 5,
+        specialists_count: 5,
+        pending_approvals: 1,
+        running_tasks: 2,
+        closed_24h: 4,
+        total_tasks: 7,
+        success_rate_pct: 95,
+      },
+      spend: { today_usd: 1.25, total_usd: 4.5, today_by_provider: { gemini: 1.25 } },
+      waiting_on_you: [],
+      schedule_preview: [],
+      recent_activity: [],
+      gateway: { measured: true, totals: { requests: 3, errors: 0, fallbacks: 0, tokens_in: 100, tokens_out: 50 } },
+      agents: [
+        {
+          id: "1",
+          slug: "personal_assistant",
+          name: "CORE",
+          specialist_role: "CORE",
+          description: "Lead",
+          allowed_tools: [],
+          preferred_model: "gemini-3-flash-preview",
+          requires_approval_for_mutations: false,
+          is_enabled: true,
+          status: "WORKING",
+        },
+      ],
+      tasks: [],
+      totals: { today_usd: 1.25, last_7_days_usd: 2.0, this_month_usd: 4.5, projected_month_usd: 9.0, total_tokens: 150, responses_count: 3 },
+      daily_14d: [],
+      by_agent: [],
+      budget: { monthly_limit_usd: 120, alert_threshold_pct: 80, spent_month_usd: 4.5 },
+      external_quota_limits: { status: "unavailable", reason: "Not exposed" },
+    };
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ devices: [], notes: [], integrations: [], providers: [] }),
+        text: async () => JSON.stringify(overviewPayload),
+        json: async () => overviewPayload,
       })
     );
 
     render(
-      <CommandCentreView
+      <OverviewHub
         user={{
           id: "u1",
           email: "op@aether.local",
@@ -306,53 +330,114 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
           cpu: { percent: 34, per_core: [30, 38], core_count: 2, freq_mhz: 3600, temp_c: null },
           memory: { percent: 52, used_gb: 8.2, total_gb: 16, available_gb: 7.8 },
           network: { download_kbps: 120, upload_kbps: 45, bytes_recv_mb: 240, bytes_sent_mb: 88 },
-          disks: [
-            {
-              device: "C:",
-              mountpoint: "C:\\",
-              fstype: "NTFS",
-              status: "OK",
-              total_gb: 500,
-              used_gb: 210,
-              free_gb: 290,
-              percent: 42,
-            },
-          ],
+          disks: [],
           removable_drives: [],
           battery: null,
           top_processes: [],
         }}
-        sentinel={null}
-        capabilities={{
-          platform: "Windows",
-          providers: { openai_key_set: false, gemini_key_set: false },
-          audio: { python_mic_available: true, local_tts_available: true, offline_stt_note: "ok" },
-          simulated_devices_enabled: true,
-          sentinel_default_grace_seconds: 10,
-        }}
         coreState="IDLE"
-        setCoreState={vi.fn()}
-        perspective3D={true}
-        reducedMotion={true}
         onNavigate={onNavigate}
-        onLockNow={vi.fn()}
         onLockedError={vi.fn()}
       />
     );
 
-    expect(screen.getByLabelText("AETHER Multi-Ring Circular Reactor")).toBeTruthy();
-    expect(screen.getByText("NETWORK & BACKEND BUS")).toBeTruthy();
-    expect(screen.getByText("AI & GITHUB STATUS")).toBeTruthy();
-    expect(screen.getByText("RESOURCE TELEMETRY")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/CIPHER/)).toBeTruthy());
+    expect(screen.getByText("WAITING ON YOU")).toBeTruthy();
+    expect(screen.getByText("MODEL & QUOTA LIMITS")).toBeTruthy();
+    expect(screen.getByText("SPEND TODAY")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /RADIAL LAUNCHER/i }));
+      fireEvent.click(screen.getByLabelText(/Cognitive fleet dial/i));
     });
-    expect(screen.getByRole("menuitem", { name: /Launch GitHub Explorer/i })).toBeTruthy();
+    expect(onNavigate).toHaveBeenCalledWith("agents");
+  });
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Reactor segment: API Testing Lab/i }));
-    });
-    expect(onNavigate).toHaveBeenCalledWith("api-testing-lab");
+  it("maps 1-5 fingers, fist, and pinch to real-time RGB states and 3D parallax", () => {
+    const baseHand = (ext: [boolean, boolean, boolean, boolean, boolean], pinchDist = 0.22) => {
+      const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.7, z: 0 }));
+      lm[2] = { x: 0.4, y: 0.6, z: 0 };
+      lm[4] = { x: ext[0] ? 0.25 : 0.41, y: 0.52, z: 0 };
+      lm[9] = { x: 0.25, y: 0.35, z: 0 };
+      const pairs: Array<[number, number]> = [
+        [6, 8],
+        [10, 12],
+        [14, 16],
+        [18, 20],
+      ];
+      pairs.forEach(([pip, tip], i) => {
+        lm[pip] = { x: 0.5, y: 0.5, z: 0 };
+        lm[tip] = { x: i === 0 ? lm[4].x + pinchDist : 0.5, y: ext[i + 1] ? 0.2 : 0.65, z: 0 };
+      });
+      return lm;
+    };
+
+    // Fist -> THINKING (Violet)
+    processHandLandmarksForRgb(baseHand([false, false, false, false, false]));
+    expect(useHudStore.getState().aiRgbMode).toBe("THINKING");
+
+    // 1 finger -> RED
+    processHandLandmarksForRgb(baseHand([false, true, false, false, false]));
+    expect(useHudStore.getState().rgbTarget).toEqual({ r: 255, g: 40, b: 65 });
+
+    // 2 fingers -> GREEN
+    processHandLandmarksForRgb(baseHand([false, true, true, false, false]));
+    expect(useHudStore.getState().rgbTarget).toEqual({ r: 0, g: 255, b: 136 });
+
+    // 3 fingers -> BLUE/CYAN
+    processHandLandmarksForRgb(baseHand([false, true, true, true, false]));
+    expect(useHudStore.getState().rgbTarget).toEqual({ r: 0, g: 229, b: 255 });
+
+    // 5 fingers -> RGB CYCLE
+    processHandLandmarksForRgb(baseHand([true, true, true, true, true]));
+    expect(useHudStore.getState().aiRgbMode).toBe("CYCLE");
+    expect(useHudStore.getState().glowIntensity).toBeGreaterThan(0.6);
+    expect(useHudStore.getState().pointerParallax.x).toBeGreaterThan(0);
+  });
+
+  it("applies all 5 Cognitive OS theme palettes and injects --os-on-accent contrast token", () => {
+    const store = useAetherThemeStore.getState();
+    store.setPalette("light");
+    expect(document.documentElement.dataset.aetherTheme).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#ffffff");
+
+    store.toggleLightMode();
+    expect(useAetherThemeStore.getState().palette).toBe("cyan");
+    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#02060b");
+  });
+
+  it("queries 127.0.0.1:8000 integration client and maps classifications cleanly", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          app_env: "development",
+          openai_configured: true,
+          gemini_configured: false,
+          github_configured: true,
+          openai_test_model: "gpt-5.5",
+          gemini_test_model: "gemini-2.5-flash",
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          results: {
+            openai: { provider: "openai", result: "AUTHENTICATED", configured: true, http_status: 200, latency_ms: 42, message: "ok" },
+            gemini: { provider: "gemini", result: "NOT_CONFIGURED", configured: false, http_status: null, latency_ms: 0, message: "missing" },
+            github: { provider: "github", result: "AUTHENTICATED", configured: true, http_status: 200, latency_ms: 55, message: "ok" },
+          },
+          summary: { total: 3, authenticated: 2, timestamp: 1 },
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cfg = await fetchIntegrationConfigStatus();
+    expect(cfg.openai_configured).toBe(true);
+    const all = await testAllIntegrationProviders();
+    expect(all.summary.authenticated).toBe(2);
+    expect(mapClassificationToStatusIndicator("AUTHENTICATED")).toBe("connected");
+    expect(mapClassificationToStatusIndicator("NOT_CONFIGURED")).toBe("not_configured");
+    expect(mapClassificationToStatusIndicator("RATE_LIMIT_OR_QUOTA_EXCEEDED")).toBe("rate_limited");
   });
 });

@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import asyncio
+import json
+import re
+from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Request
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from services.aether_core.companion.telemetry import telemetry_collector
 
 from services.aether_core.api.ecosystem_router import calendar_events, gmail_messages
 from services.aether_core.api.intelligence_router import ChatRequest, ai_chat
@@ -208,3 +215,72 @@ async def calendar_events_alias(
 @router.get("/system/correlation")
 async def correlation_echo(request: Request) -> Dict[str, Optional[str]]:
     return {"correlation_id": getattr(request.state, "correlation_id", None)}
+
+
+@router.get("/telemetry/sse")
+async def telemetry_sse_stream(request: Request) -> StreamingResponse:
+    """Local-only Server-Sent Events stream for the J.A.R.V.I.S. HUD telemetry worker."""
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        while not await request.is_disconnected():
+            snapshot = telemetry_collector.collect()
+            yield f"data: {json.dumps(snapshot)}\n\n"
+            await asyncio.sleep(1.5)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+    )
+
+
+_GITHUB_USER_RE = re.compile(r"^[A-Za-z0-9-]{1,39}$")
+
+
+@router.get("/github/profile-repos")
+async def github_profile_repos_proxy(
+    user: str = Query(default="cypherpheonix07-lang", min_length=1, max_length=39),
+    settings: Settings = Depends(get_settings),
+) -> Dict[str, Any]:
+    """Server-side GitHub repository proxy — never exposes GITHUB_TOKEN to the client."""
+    clean_user = user.strip()
+    if not _GITHUB_USER_RE.match(clean_user):
+        raise HTTPException(status_code=400, detail="Invalid GitHub username format")
+
+    headers: Dict[str, str] = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "aether-jarvis-hud",
+    }
+    if settings.github_token:
+        headers["Authorization"] = f"Bearer {settings.github_token}"
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(
+                f"https://api.github.com/users/{clean_user}/repos",
+                params={"per_page": 12, "sort": "updated"},
+                headers=headers,
+            )
+        if resp.status_code != 200:
+            return {"owner": clean_user, "repos": [], "totalOpenIssues": 0}
+        raw_repos: List[Dict[str, Any]] = resp.json()
+    except Exception:
+        return {"owner": clean_user, "repos": [], "totalOpenIssues": 0}
+
+    repos: List[Dict[str, Any]] = []
+    total_issues = 0
+    for item in raw_repos:
+        issues = int(item.get("open_issues_count") or 0)
+        total_issues += issues
+        repos.append(
+            {
+                "name": str(item.get("name") or ""),
+                "language": str(item.get("language") or "Multi"),
+                "openIssues": issues,
+                "updatedAt": str(item.get("updated_at") or ""),
+                "defaultBranch": str(item.get("default_branch") or "main"),
+                "ciStatus": "SYNCED" if not item.get("archived") else "STANDBY",
+                "htmlUrl": str(item.get("html_url") or ""),
+            }
+        )
+    return {"owner": clean_user, "repos": repos, "totalOpenIssues": total_issues}

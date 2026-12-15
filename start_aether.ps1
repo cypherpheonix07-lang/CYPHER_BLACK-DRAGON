@@ -12,14 +12,22 @@ if (-not (Test-Path ".env")) {
 }
 
 $PyExe = Join-Path $RootDir ".venv\Scripts\python.exe"
-$AlembicExe = Join-Path $RootDir ".venv\Scripts\alembic.exe"
 if (-not (Test-Path $PyExe)) {
     Write-Warning "[ERROR] .venv not found at $PyExe"
     exit 1
 }
 
 Write-Output "[AETHER] Applying database migrations..."
-& $AlembicExe upgrade head
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& $PyExe -m alembic upgrade head
+$migExit = $LASTEXITCODE
+$ErrorActionPreference = $prevPref
+if ($migExit -ne 0) {
+    Write-Warning "[ERROR] Alembic migration failed with exit code $migExit"
+    exit $migExit
+}
 
 Write-Output "[AETHER] Launching Python Core, Windows Companion, and Desktop HUD..."
 & $PyExe -m backend.aether.main --open-desktop
+exit $LASTEXITCODE

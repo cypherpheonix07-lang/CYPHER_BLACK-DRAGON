@@ -1,7 +1,12 @@
 import type { ModuleId } from "../types/aether";
 
 export const VALID_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>([
+  "hud",
   "command-centre",
+  "approvals",
+  "tasks",
+  "schedules",
+  "usage",
   "ai-assistant",
   "ai-models",
   "api-testing-lab",
@@ -20,6 +25,8 @@ export const VALID_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>([
   "integrations",
   "automation",
   "memory",
+  "knowledge",
+  "research",
   "files",
   "browser",
   "activity",

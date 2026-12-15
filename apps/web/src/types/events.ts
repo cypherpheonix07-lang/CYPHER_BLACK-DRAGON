@@ -33,7 +33,18 @@ export type AetherEventName =
   | "provider.test.completed"
   | "github.search.completed"
   | "notification.created"
-  | "worker.health.updated";
+  | "worker.health.updated"
+  | "user_message_received"
+  | "intent_classified"
+  | "task_created"
+  | "agent_selected"
+  | "agent_started"
+  | "agent_progress"
+  | "approval_required"
+  | "tool_completed"
+  | "agent_completed"
+  | "response_generated"
+  | "task_cancelled";
 
 export const VALID_EVENT_NAMES = new Set<string>([
   "system.status.updated",
@@ -71,6 +82,17 @@ export const VALID_EVENT_NAMES = new Set<string>([
   "github.search.completed",
   "notification.created",
   "worker.health.updated",
+  "user_message_received",
+  "intent_classified",
+  "task_created",
+  "agent_selected",
+  "agent_started",
+  "agent_progress",
+  "approval_required",
+  "tool_completed",
+  "agent_completed",
+  "response_generated",
+  "task_cancelled",
 ]);
 
 export interface RealtimeEnvelope {

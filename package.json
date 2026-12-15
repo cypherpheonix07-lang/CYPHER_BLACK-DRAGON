@@ -4,16 +4,21 @@
   "private": true,
   "description": "AETHER Local-First Python AI OS + Spatial Tactical HUD",
   "scripts": {
-    "dev:backend": "..\\.venv\\Scripts\\python.exe -m backend.aether.main || .\\.venv\\Scripts\\python.exe -m backend.aether.main",
+    "dev:backend": ".venv\\Scripts\\python.exe -m backend.aether.main",
+    "dev:integration": ".venv\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000",
     "dev:web": "npm --prefix apps/web run dev",
     "dev": "node scripts/dev_runner.mjs",
     "build": "npm --prefix apps/web run build",
     "test:web": "npm --prefix apps/web run test",
-    "test:py": ".\\.venv\\Scripts\\python.exe -m pytest tests -v",
-    "test": "npm run test:py && npm run test:web",
-    "start": ".\\.venv\\Scripts\\python.exe -m backend.aether.main --open-desktop"
+    "test:py": ".venv\\Scripts\\python.exe -m pytest tests -v",
+    "test": "node -e \"const{execSync}=require('child_process');execSync('npm run test:py',{stdio:'inherit'});execSync('npm run test:web',{stdio:'inherit'})\"",
+    "start": ".venv\\Scripts\\python.exe -m backend.aether.main --open-desktop"
   },
   "devDependencies": {
     "@prisma/prisma7": "^7.10.1"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
   }
 }

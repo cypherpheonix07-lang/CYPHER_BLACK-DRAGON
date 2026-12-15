@@ -1,0 +1,14 @@
+# AETHER Resource & GitHub Library Research
+
+All licenses and React 19 compatibility verified directly before installation.
+
+| Repository | Purpose | Verified License | Maintenance & Compatibility | Integration Decision | Reason |
+|---|---|---|---|---|---|
+| [`flohoeller/affectui`](https://github.com/flohoeller/affectui) | AI-agent UI components (`tool-call-card`, `decision-inbox`, `tree-view`, `thinking-loader`, `change-summary`) | **MIT** (verified `LICENSE` via GitHub API) | Active (`pushed_at: 2026-12-14`), single-file React `.tsx` components | **Adapt Patterns** | Recreate idiomatic `ToolCallCard`, `DecisionInboxCard`, and `ThinkingTrace` components using AETHER tokens (`aether-os.css`) for full visual consistency. |
+| [`Kiranism/next-shadcn-dashboard-starter`](https://github.com/Kiranism/next-shadcn-dashboard-starter) | Multi-view admin layout, filters, command palette & table structure | **MIT** | Active (`pushed_at: 2026-12-08`), Next.js 16 | **Architecture Reference Only** | Repo uses Vite 6 + React 19; do not migrate frameworks. Adopted clean KPI grid + search filtering UX. |
+| [`TanStack/table`](https://github.com/TanStack/table) | Headless sorting/filtering data tables | **MIT** | Native React 19 support | **Adopt (`@tanstack/react-table`)** | Powers sortable `COST BY AGENT`, `APPROVALS`, `AUDIT LOGS`, and `MEMORY` tables without opinionated styles. |
+| [`recharts/recharts`](https://github.com/recharts/recharts) | React charting library | **MIT** | Requires React 19 `react-is@19` override to avoid blank SVG/peer warnings | **Reject** | Custom responsive SVG bar, Gantt, stacked cost, and ECG sparkline charts avoid React 19 peer overrides and render with pixel-crisp tabular gridlines matching Screenshots 01–06. |
+| [`tremorlabs/tremor`](https://github.com/tremorlabs/tremor) | Dashboard KPI & chart primitives | **Apache-2.0** | Targets React 18 / older Recharts peers | **Reject** | Peer conflicts with React 19 + superseded core maintenance. |
+| [`xyflow/xyflow`](https://github.com/xyflow/xyflow) | Node graph visualization | **MIT** | Supports React 18/19 (~140 KB) | **Defer / Custom SVG Tree** | Clean deterministic SVG hierarchy (`AgentOrgTree` matching Screenshot 02) stays instant and lighter on bundle size. |
+| [`magicuidesign/magicui`](https://github.com/magicuidesign/magicui), [`DavidHDev/react-bits`](https://github.com/DavidHDev/react-bits), Aceternity | Animated React/Tailwind effects | MIT / Dual-tier / Proprietary Commercial | Various | **Reference Only / Reject Aceternity License** | Project already uses MIT `framer-motion` (`^12.4.7`); selective CSS transitions honor `prefers-reduced-motion` cleanly. |
+| `lucide-react`, `framer-motion`, `zustand`, `@tanstack/react-query` | Already installed in `apps/web/package.json` | **ISC / MIT** | Native React 19 | **Retain & Standardize** | Zero redundant dependencies introduced. |

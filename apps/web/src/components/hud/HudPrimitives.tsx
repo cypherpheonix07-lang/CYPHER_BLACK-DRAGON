@@ -13,56 +13,96 @@ import {
 
 const STATE_META: Record<
   string,
-  { label: string; badgeClass: string; Icon: typeof CheckCircle2 }
+  { label: string; style: React.CSSProperties; Icon: typeof CheckCircle2 }
 > = {
   connected: {
     label: "CONNECTED",
-    badgeClass: "border-[#23D99A]/50 bg-[#23D99A]/15 text-[#23D99A]",
+    style: {
+      borderColor: "rgb(var(--os-ok-rgb) / 0.5)",
+      backgroundColor: "rgb(var(--os-ok-rgb) / 0.12)",
+      color: "rgb(var(--os-ok-rgb))",
+    },
     Icon: CheckCircle2,
   },
   checking: {
     label: "CHECKING",
-    badgeClass: "border-[#00D9F5]/50 bg-[#168BFF]/20 text-[#00D9F5]",
+    style: {
+      borderColor: "rgb(var(--os-accent-rgb) / 0.5)",
+      backgroundColor: "rgb(var(--os-accent-rgb) / 0.12)",
+      color: "rgb(var(--os-accent-rgb))",
+    },
     Icon: Loader2,
   },
   disconnected: {
     label: "DISCONNECTED",
-    badgeClass: "border-[#FF515B]/50 bg-[#FF515B]/15 text-[#FF515B]",
+    style: {
+      borderColor: "rgb(var(--os-crit-rgb) / 0.5)",
+      backgroundColor: "rgb(var(--os-crit-rgb) / 0.12)",
+      color: "rgb(var(--os-crit-rgb))",
+    },
     Icon: WifiOff,
   },
   authentication_failed: {
     label: "AUTH FAILED",
-    badgeClass: "border-[#FF515B]/55 bg-[#FF515B]/15 text-[#FF515B]",
+    style: {
+      borderColor: "rgb(var(--os-crit-rgb) / 0.55)",
+      backgroundColor: "rgb(var(--os-crit-rgb) / 0.14)",
+      color: "rgb(var(--os-crit-rgb))",
+    },
     Icon: ShieldAlert,
   },
   rate_limited: {
     label: "RATE LIMITED",
-    badgeClass: "border-[#F3B34C]/55 bg-[#F3B34C]/15 text-[#F3B34C]",
+    style: {
+      borderColor: "rgb(var(--os-warn-rgb) / 0.55)",
+      backgroundColor: "rgb(var(--os-warn-rgb) / 0.14)",
+      color: "rgb(var(--os-warn-rgb))",
+    },
     Icon: Clock,
   },
   quota_exhausted: {
     label: "QUOTA EXHAUSTED",
-    badgeClass: "border-[#FF515B]/55 bg-[#FF515B]/15 text-[#FF515B]",
+    style: {
+      borderColor: "rgb(var(--os-crit-rgb) / 0.55)",
+      backgroundColor: "rgb(var(--os-crit-rgb) / 0.14)",
+      color: "rgb(var(--os-crit-rgb))",
+    },
     Icon: AlertTriangle,
   },
   not_configured: {
     label: "NOT CONFIGURED",
-    badgeClass: "border-[#263944] bg-[#090F16] text-[#8BA4B3]",
+    style: {
+      borderColor: "rgb(var(--os-border-rgb) / 0.28)",
+      backgroundColor: "var(--os-bg-canvas)",
+      color: "var(--os-text-secondary)",
+    },
     Icon: XCircle,
   },
   unknown: {
     label: "UNVERIFIED",
-    badgeClass: "border-[#F3B34C]/40 bg-[#101820] text-[#F3B34C]",
+    style: {
+      borderColor: "rgb(var(--os-warn-rgb) / 0.45)",
+      backgroundColor: "var(--os-bg-canvas)",
+      color: "rgb(var(--os-warn-rgb))",
+    },
     Icon: HelpCircle,
   },
   simulated: {
     label: "SIMULATED",
-    badgeClass: "border-[#F3B34C]/50 bg-[#F3B34C]/15 text-[#F3B34C]",
+    style: {
+      borderColor: "rgb(var(--os-warn-rgb) / 0.5)",
+      backgroundColor: "rgb(var(--os-warn-rgb) / 0.12)",
+      color: "rgb(var(--os-warn-rgb))",
+    },
     Icon: AlertTriangle,
   },
   unavailable: {
     label: "UNAVAILABLE",
-    badgeClass: "border-[#263944] bg-[#090F16] text-[#506471]",
+    style: {
+      borderColor: "rgb(var(--os-border-rgb) / 0.25)",
+      backgroundColor: "var(--os-bg-canvas)",
+      color: "var(--os-text-muted)",
+    },
     Icon: WifiOff,
   },
 };
@@ -79,7 +119,8 @@ export function StatusIndicator({
   const Icon = meta.Icon;
   return (
     <span
-      className={`font-mono-tech inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-medium uppercase ${meta.badgeClass}`}
+      className="aether-mono inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-medium uppercase"
+      style={meta.style}
     >
       <Icon className={`h-3 w-3 shrink-0 ${key === "checking" ? "animate-spin" : ""}`} />
       <span>{labelOverride || meta.label}</span>
@@ -98,21 +139,29 @@ export function MetricWidget({
   sublabel?: string;
   accent?: "cyan" | "blue" | "success" | "warning" | "critical";
 }) {
-  const textColor =
+  const colorVar =
     accent === "success"
-      ? "text-[#23D99A]"
+      ? "var(--os-ok-rgb)"
       : accent === "warning"
-        ? "text-[#F3B34C]"
+        ? "var(--os-warn-rgb)"
         : accent === "critical"
-          ? "text-[#FF515B]"
+          ? "var(--os-crit-rgb)"
           : accent === "blue"
-            ? "text-[#168BFF]"
-            : "text-[#00D9F5]";
+            ? "var(--os-accent-sec-rgb)"
+            : "var(--os-accent-rgb)";
   return (
-    <div className="rounded-[2px] border border-[#263944] bg-[#101820]/90 px-3 py-2">
-      <div className="font-mono-tech text-[9.5px] tracking-wider text-[#8BA4B3] uppercase">{label}</div>
-      <div className={`font-hud mt-0.5 text-lg font-bold ${textColor}`}>{value}</div>
-      {sublabel && <div className="font-mono-tech text-[9.5px] text-[#506471]">{sublabel}</div>}
+    <div className="aether-os-inset px-3 py-2">
+      <div className="aether-mono text-[9.5px] tracking-wider uppercase" style={{ color: "var(--os-text-secondary)" }}>
+        {label}
+      </div>
+      <div className="aether-mono mt-0.5 text-lg font-bold" style={{ color: `rgb(${colorVar})` }}>
+        {value}
+      </div>
+      {sublabel && (
+        <div className="aether-mono text-[9.5px]" style={{ color: "var(--os-text-muted)" }}>
+          {sublabel}
+        </div>
+      )}
     </div>
   );
 }
@@ -122,7 +171,8 @@ export function LoadingState({ message = "Loading telemetry stream..." }: { mess
     <div
       role="status"
       aria-live="polite"
-      className="font-mono-tech flex items-center justify-center gap-2 rounded-[2px] border border-[#263944] bg-[#090F16]/80 p-6 text-xs text-[#00D9F5]"
+      className="aether-mono aether-os-inset flex items-center justify-center gap-2 p-6 text-xs"
+      style={{ color: "rgb(var(--os-accent-rgb))" }}
     >
       <Loader2 className="h-4 w-4 animate-spin" />
       <span>{message}</span>
@@ -140,17 +190,17 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#FF515B]/50 bg-[#FF515B]/10 p-3 text-xs text-[#FF8A91]"
+      className="aether-os-alert-crit flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
     >
       <div className="flex items-center gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0" />
-        <span className="font-mono-tech">{message}</span>
+        <span className="aether-mono">{message}</span>
       </div>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#FF515B]/60 px-2 py-1 text-[10px] text-white hover:bg-[#FF515B]/20"
+          className="aether-mono aether-os-btn-crit inline-flex items-center gap-1 px-2 py-1 text-[10px]"
         >
           <RefreshCw className="h-3 w-3" /> RETRY
         </button>
@@ -169,9 +219,15 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-[2px] border border-dashed border-[#263944] bg-[#090F16]/60 p-6 text-center">
-      <div className="font-hud text-xs font-semibold tracking-wider text-[#EAF7FC] uppercase">{title}</div>
-      <p className="font-mono-tech mt-1 max-w-md text-[11px] text-[#8BA4B3]">{description}</p>
+    <div
+      className="aether-os-inset flex flex-col items-center justify-center border-dashed p-6 text-center"
+    >
+      <div className="aether-mono text-xs font-semibold tracking-wider uppercase" style={{ color: "var(--os-text-primary)" }}>
+        {title}
+      </div>
+      <p className="aether-mono mt-1 max-w-md text-[11px]" style={{ color: "var(--os-text-secondary)" }}>
+        {description}
+      </p>
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -195,7 +251,7 @@ export function FloatingControl({
   className?: string;
 }) {
   return (
-    <div className={`hud-elevated hud-chamfer pointer-events-auto px-3 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.8)] ${className}`}>
+    <div className={`aether-os-panel aether-os-panel-elevated pointer-events-auto px-3 py-2 ${className}`}>
       {children}
     </div>
   );

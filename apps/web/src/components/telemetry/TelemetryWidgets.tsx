@@ -32,18 +32,18 @@ export function SystemClock({
   const weekday = now.toLocaleDateString([], { weekday: "long" });
 
   return (
-    <div className="rounded-[2px] border border-[#263944] bg-[#101820]/90 px-3 py-2">
+    <div className="aether-os-inset px-3 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-hud text-2xl font-bold tracking-wider text-[#EAF7FC] tabular-nums">
+        <span className="aether-mono text-2xl font-bold tracking-wider tabular-nums" style={{ color: "var(--os-text-primary)" }}>
           {timeStr}
         </span>
-        <span className="font-mono-tech text-[9.5px] tracking-wider text-[#00D9F5] uppercase">
+        <span className="aether-mono text-[9.5px] tracking-wider uppercase" style={{ color: "rgb(var(--os-accent-rgb))" }}>
           {weekday}
         </span>
       </div>
-      <div className="font-mono-tech mt-0.5 flex items-center justify-between text-[10px] text-[#8BA4B3]">
+      <div className="aether-mono mt-0.5 flex items-center justify-between text-[10px]" style={{ color: "var(--os-text-secondary)" }}>
         <span>{dateStr}</span>
-        <span className="truncate text-[#506471]">{tz}</span>
+        <span className="truncate" style={{ color: "var(--os-text-muted)" }}>{tz}</span>
       </div>
     </div>
   );
@@ -74,26 +74,38 @@ export function RadialGauge({
   const filled = (clamped / 100) * arcLen;
   const angle = (clamped / 100) * 270 - 135;
   const rad = ((angle - 90) * Math.PI) / 180;
-  const hotColor = clamped >= 85 ? "#FF515B" : clamped >= 68 ? "#F3B34C" : "#00D9F5";
+  const hotColor =
+    clamped >= 85
+      ? "rgb(var(--os-crit-rgb))"
+      : clamped >= 68
+        ? "rgb(var(--os-warn-rgb))"
+        : "rgb(var(--os-accent-rgb))";
 
   return (
-    <div className="flex flex-col items-center rounded-[2px] border border-[#263944] bg-[#101820]/90 p-2">
+    <div className="aether-os-inset flex flex-col items-center p-2">
       <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
         <svg viewBox="0 0 110 110" className="h-full w-full">
           <defs>
             <linearGradient id={`rg-${label}`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#168BFF" />
+              <stop offset="0%" stopColor="rgb(var(--os-accent-sec-rgb))" />
               <stop offset="100%" stopColor={hotColor} />
             </linearGradient>
           </defs>
-          <circle cx="55" cy="55" r="49" fill="#090F16" stroke="#263944" strokeWidth="1" />
+          <circle
+            cx="55"
+            cy="55"
+            r="49"
+            fill="var(--os-bg-surface)"
+            stroke="rgb(var(--os-border-rgb) / 0.25)"
+            strokeWidth="1"
+          />
           {/* 270-degree calibrated background arc */}
           <circle
             cx="55"
             cy="55"
             r={r}
             fill="none"
-            stroke="#151F29"
+            stroke="rgb(var(--os-border-rgb) / 0.16)"
             strokeWidth="7"
             strokeDasharray={`${arcLen} ${c}`}
             strokeLinecap="round"
@@ -119,25 +131,32 @@ export function RadialGauge({
               y1="55"
               x2={55 + Math.cos(rad) * 28}
               y2={55 + Math.sin(rad) * 28}
-              stroke="#EAF7FC"
+              stroke="var(--os-text-primary)"
               strokeWidth="1.8"
               strokeLinecap="round"
             />
           )}
-          <circle cx="55" cy="55" r="3.5" fill={available ? hotColor : "#506471"} />
+          <circle cx="55" cy="55" r="3.5" fill={available ? hotColor : "var(--os-text-muted)"} />
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-end pb-2.5 text-center">
-          <span className={`font-hud text-xs font-bold ${available ? "text-[#EAF7FC]" : "text-[#506471]"}`}>
+          <span
+            className="aether-mono text-xs font-bold"
+            style={{ color: available ? "var(--os-text-primary)" : "var(--os-text-muted)" }}
+          >
             {available ? `${Math.round(clamped)}${unit}` : "N/A"}
           </span>
-          <span className="font-mono-tech text-[8px] tracking-wider text-[#8BA4B3] uppercase">{label}</span>
+          <span className="aether-mono text-[8px] tracking-wider uppercase" style={{ color: "var(--os-text-secondary)" }}>
+            {label}
+          </span>
         </div>
       </div>
       {subText && (
-        <span className="font-mono-tech mt-1 truncate text-[9px] text-[#8BA4B3]">{subText}</span>
+        <span className="aether-mono mt-1 truncate text-[9px]" style={{ color: "var(--os-text-secondary)" }}>
+          {subText}
+        </span>
       )}
       {typeof secondaryValue === "number" && secondaryLabel && (
-        <span className="font-mono-tech text-[9px] text-[#168BFF]">
+        <span className="aether-mono text-[9px]" style={{ color: "rgb(var(--os-accent-sec-rgb))" }}>
           {secondaryLabel}: {Math.round(secondaryValue)}%
         </span>
       )}
@@ -157,25 +176,27 @@ export function ConnectionCard({
   busy?: boolean;
 }) {
   return (
-    <div className="rounded-[2px] border border-[#263944] bg-[#101820]/90 p-2.5 text-xs">
+    <div className="aether-os-inset p-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-hud text-[11px] font-semibold text-[#EAF7FC]">{provider.display_name}</span>
+        <span className="aether-mono text-[11px] font-semibold" style={{ color: "var(--os-text-primary)" }}>
+          {provider.display_name}
+        </span>
         <StatusIndicator state={provider.state} />
       </div>
-      <div className="font-mono-tech mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] text-[#8BA4B3]">
+      <div className="aether-mono mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px]" style={{ color: "var(--os-text-secondary)" }}>
         <span>KEY: {provider.configured ? provider.key_source.toUpperCase() : "NONE"}</span>
         {provider.last_latency_ms !== null && provider.last_latency_ms !== undefined && (
-          <span className="text-[#00D9F5]">{provider.last_latency_ms}ms</span>
+          <span style={{ color: "rgb(var(--os-accent-rgb))" }}>{provider.last_latency_ms}ms</span>
         )}
         {provider.discovered_models_count ? (
           <span>{provider.discovered_models_count} models</span>
         ) : null}
       </div>
-      <p className="font-mono-tech mt-1 truncate text-[9.5px] text-[#506471]" title={provider.last_message}>
+      <p className="aether-mono mt-1 truncate text-[9.5px]" style={{ color: "var(--os-text-muted)" }} title={provider.last_message}>
         {provider.last_message}
       </p>
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="font-mono-tech text-[9px] text-[#506471]">
+        <span className="aether-mono text-[9px]" style={{ color: "var(--os-text-muted)" }}>
           {provider.last_verified_at
             ? `Verified ${new Date(provider.last_verified_at).toLocaleTimeString()}`
             : "Unverified session"}
@@ -186,7 +207,7 @@ export function ConnectionCard({
               type="button"
               disabled={busy}
               onClick={onValidate}
-              className="font-mono-tech inline-flex items-center gap-1 rounded-[2px] border border-[#00D9F5]/45 bg-[#168BFF]/15 px-2 py-0.5 text-[9px] text-[#00D9F5] hover:bg-[#00D9F5]/20 disabled:opacity-50"
+              className="aether-mono aether-os-btn-primary inline-flex items-center gap-1 px-2 py-0.5 text-[9px] disabled:opacity-50"
             >
               <RefreshCw className={`h-2.5 w-2.5 ${busy ? "animate-spin" : ""}`} />
               VALIDATE
@@ -196,7 +217,7 @@ export function ConnectionCard({
             <button
               type="button"
               onClick={onInspect}
-              className="font-mono-tech rounded-[2px] border border-[#263944] px-2 py-0.5 text-[9px] text-[#8BA4B3] hover:border-[#00D9F5] hover:text-white"
+              className="aether-mono aether-os-btn-ghost px-2 py-0.5 text-[9px]"
             >
               LAB
             </button>
@@ -227,21 +248,21 @@ export function ActivityStream({ events }: { events: RealtimeEnvelope[] }) {
   return (
     <div className="max-h-40 space-y-1 overflow-y-auto">
       {events.length === 0 ? (
-        <div className="font-mono-tech flex items-center gap-1.5 text-[10px] text-[#506471]">
-          <Shield className="h-3 w-3 text-[#00D9F5]" />
+        <div className="aether-mono flex items-center gap-1.5 text-[10px]" style={{ color: "var(--os-text-muted)" }}>
+          <Shield className="h-3 w-3" style={{ color: "rgb(var(--os-accent-rgb))" }} />
           <span>Awaiting live WebSocket event frames...</span>
         </div>
       ) : (
         events.slice(0, 8).map((ev) => (
           <div
             key={ev.event_id}
-            className="font-mono-tech flex items-center justify-between gap-2 rounded-[2px] border border-[#263944]/70 bg-[#05080D]/80 px-2 py-1 text-[10px]"
+            className="aether-mono aether-os-inset flex items-center justify-between gap-2 px-2 py-1 text-[10px]"
           >
-            <span className="flex items-center gap-1.5 truncate text-[#EAF7FC]">
-              <Globe className="h-2.5 w-2.5 shrink-0 text-[#00D9F5]" />
+            <span className="flex items-center gap-1.5 truncate" style={{ color: "var(--os-text-primary)" }}>
+              <Globe className="h-2.5 w-2.5 shrink-0" style={{ color: "rgb(var(--os-accent-rgb))" }} />
               <span className="truncate">{ev.event}</span>
             </span>
-            <span className="shrink-0 text-[#506471]">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+            <span className="shrink-0" style={{ color: "var(--os-text-muted)" }}>{new Date(ev.timestamp).toLocaleTimeString()}</span>
           </div>
         ))
       )}

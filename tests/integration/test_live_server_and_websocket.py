@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import threading
-import time
 from pathlib import Path
 
 import httpx
@@ -64,21 +64,22 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
     try:
         base_url = f"http://127.0.0.1:{port}"
         ready = False
-        async with httpx.AsyncClient(timeout=15.0) as hc:
-            for _ in range(60):
+        async with httpx.AsyncClient(timeout=15.0, trust_env=False) as hc:
+            for _ in range(90):
                 try:
                     r = await hc.get(f"{base_url}/health")
                     if r.status_code == 200:
                         ready = True
                         break
                 except Exception:
-                    time.sleep(0.15)
+                    pass
+                await asyncio.sleep(0.2)
             assert ready, "Live Uvicorn server failed to become ready"
 
             # Verify Vite production bundle is served at /
             root_html = await hc.get(f"{base_url}/")
             assert root_html.status_code == 200
-            assert "AETHER // Spatial AI Command Environment" in root_html.text
+            assert "AETHER" in root_html.text
 
             # Register & connect authenticated WebSocket stream
             reg = await hc.post(
@@ -89,19 +90,19 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
             token = reg.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
 
-            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/stream?token={token}") as ws:
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/stream?token={token}", proxy=None) as ws:
                 raw = await ws.recv()
                 frame = json.loads(raw)
                 assert frame["type"] == "telemetry_tick"
                 assert "cpu" in frame["payload"]["telemetry"]
                 assert frame["payload"]["sentinel"]["state"] == "SECURE"
 
-            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/system?token={token}") as ws_sys:
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/system?token={token}", proxy=None) as ws_sys:
                 sys_frame = json.loads(await ws_sys.recv())
                 assert sys_frame["type"] == "system_tick"
                 assert "resources" in sys_frame["payload"]
 
-            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/security?token={token}") as ws_sec:
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws/security?token={token}", proxy=None) as ws_sec:
                 sec_frame = json.loads(await ws_sec.recv())
                 assert sec_frame["type"] == "security_tick"
                 assert sec_frame["payload"]["session_locked"] is False

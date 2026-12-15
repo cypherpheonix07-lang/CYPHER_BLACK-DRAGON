@@ -1,5 +1,12 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Lock, ShieldAlert, ShieldCheck, Trash2, UserCheck } from "lucide-react";
+import {
+  Camera,
+  Lock,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
@@ -13,23 +20,39 @@ interface SentinelProps {
   sentinel: SentinelState | null;
 }
 
-export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason: string) => void }) {
+export function FaceRecognitionView({
+  onLockedError,
+}: {
+  onLockedError: (reason: string) => void;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camActive, setCamActive] = useState(false);
   const [capturedFrames, setCapturedFrames] = useState<string[]>([]);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [meta, setMeta] = useState<{ label: string; quality_score: number; sample_count: number; security_note: string } | null>(null);
+  const [meta, setMeta] = useState<{
+    label: string;
+    quality_score: number;
+    sample_count: number;
+    security_note: string;
+  } | null>(null);
 
   const loadMeta = useCallback(async () => {
-    const res = await apiRequest<{ face_template_meta: typeof meta }>("/api/v1/sentinel/status", {}, onLockedError);
+    const res = await apiRequest<{ face_template_meta: typeof meta }>(
+      "/api/v1/sentinel/status",
+      {},
+      onLockedError,
+    );
     setMeta(res.face_template_meta);
   }, [onLockedError]);
 
   useEffect(() => {
-    loadMeta().catch(() => {});
+    const videoEl = videoRef.current;
+    queueMicrotask(() => {
+      loadMeta().catch(() => {});
+    });
     return () => {
-      const s = videoRef.current?.srcObject as MediaStream | null;
+      const s = videoEl?.srcObject as MediaStream | null;
       s?.getTracks().forEach((t) => t.stop());
     };
   }, [loadMeta]);
@@ -43,7 +66,9 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+      });
       if (videoRef.current) videoRef.current.srcObject = stream;
       setCamActive(true);
       setErrorMsg(null);
@@ -67,12 +92,24 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
     if (capturedFrames.length === 0) return;
     setErrorMsg(null);
     try {
-      const res = await apiRequest<{ sample_count: number; quality_score: number; eyes_detected: number }>(
+      const res = await apiRequest<{
+        sample_count: number;
+        quality_score: number;
+        eyes_detected: number;
+      }>(
         "/api/v1/sentinel/face/enroll",
-        { method: "POST", body: JSON.stringify({ frames_b64: capturedFrames, label: "Primary Operator Face" }) },
-        onLockedError
+        {
+          method: "POST",
+          body: JSON.stringify({
+            frames_b64: capturedFrames,
+            label: "Primary Operator Face",
+          }),
+        },
+        onLockedError,
       );
-      setResultMsg(`Enrolled encrypted descriptor from ${res.sample_count} sample(s) (quality=${res.quality_score}, eyes=${res.eyes_detected}). Raw images discarded.`);
+      setResultMsg(
+        `Enrolled encrypted descriptor from ${res.sample_count} sample(s) (quality=${res.quality_score}, eyes=${res.eyes_detected}). Raw images discarded.`,
+      );
       setCapturedFrames([]);
       await loadMeta();
     } catch (err) {
@@ -90,15 +127,20 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
     const frame_b64 = canvas.toDataURL("image/jpeg", 0.88);
     setErrorMsg(null);
     try {
-      const res = await apiRequest<{ verified: boolean; similarity: number; threshold: number; issues: string[] }>(
+      const res = await apiRequest<{
+        verified: boolean;
+        similarity: number;
+        threshold: number;
+        issues: string[];
+      }>(
         "/api/v1/sentinel/face/verify",
         { method: "POST", body: JSON.stringify({ frame_b64 }) },
-        onLockedError
+        onLockedError,
       );
       setResultMsg(
         res.verified
           ? `MATCH VERIFIED — similarity=${res.similarity} (threshold=${res.threshold})`
-          : `MISMATCH — similarity=${res.similarity} (threshold=${res.threshold}) ${res.issues.join(" ")}`
+          : `MISMATCH — similarity=${res.similarity} (threshold=${res.threshold}) ${res.issues.join(" ")}`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Verification error");
@@ -106,7 +148,11 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
   };
 
   const purgeTemplate = async () => {
-    await apiRequest("/api/v1/sentinel/face/template", { method: "DELETE" }, onLockedError);
+    await apiRequest(
+      "/api/v1/sentinel/face/template",
+      { method: "DELETE" },
+      onLockedError,
+    );
     setResultMsg("Encrypted face template deleted.");
     await loadMeta();
   };
@@ -114,57 +160,136 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-3 pb-24 lg:grid-cols-12">
       <div className="lg:col-span-6">
-        <HudFrame title="GUIDED FACE ENROLLMENT & VERIFICATION" badge={camActive ? "LIVE SENSOR" : "OFFLINE"}>
-          <div className="relative aspect-[4/3] overflow-hidden rounded border border-[#00E5FF]/30 bg-[#02050A]">
-            <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+        <HudFrame
+          title="GUIDED FACE ENROLLMENT & VERIFICATION"
+          badge={camActive ? "LIVE SENSOR" : "OFFLINE"}
+        >
+          <div
+            className="relative aspect-[4/3] overflow-hidden border bg-black"
+            style={{ borderColor: "rgb(var(--os-border-rgb) / 0.28)" }}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="h-full w-full object-cover"
+            />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="h-52 w-44 rounded-full border-2 border-dashed border-[#00E5FF]/60" />
+              <div
+                className="h-52 w-44 rounded-full border-2 border-dashed"
+                style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.6)" }}
+              />
             </div>
             {!camActive && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#04070D]/85">
-                <Camera className="h-8 w-8 text-[#00E5FF]" />
-                <p className="font-mono-tech text-xs text-[#8AB6CB]">Enable camera to position face inside guide</p>
+              <div className="aether-os-inset absolute inset-0 flex flex-col items-center justify-center gap-2 opacity-95">
+                <Camera
+                  className="h-8 w-8"
+                  style={{ color: "rgb(var(--os-accent-rgb))" }}
+                />
+                <p
+                  className="aether-mono text-xs"
+                  style={{ color: "var(--os-text-secondary)" }}
+                >
+                  Enable camera to position face inside guide
+                </p>
               </div>
             )}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={toggleCam} className="font-mono-tech rounded border border-[#00E5FF]/50 bg-[#00E5FF]/15 px-3 py-1.5 text-xs text-[#00E5FF]">
+            <button
+              type="button"
+              onClick={toggleCam}
+              className="aether-mono aether-os-btn-primary px-3 py-1.5 text-xs"
+            >
               {camActive ? "STOP CAMERA" : "START CAMERA"}
             </button>
-            <button type="button" disabled={!camActive} onClick={captureSample} className="font-mono-tech rounded border border-[#FFB020]/50 bg-[#FF5500]/15 px-3 py-1.5 text-xs text-[#FFB020] disabled:opacity-40">
+            <button
+              type="button"
+              disabled={!camActive}
+              onClick={captureSample}
+              className="aether-mono aether-os-btn-warn px-3 py-1.5 text-xs disabled:opacity-40"
+            >
               CAPTURE SAMPLE ({capturedFrames.length}/3)
             </button>
-            <button type="button" disabled={capturedFrames.length === 0} onClick={enrollCaptured} className="font-mono-tech rounded border border-[#00FFA3]/50 bg-[#00FFA3]/15 px-3 py-1.5 text-xs text-[#00FFA3] disabled:opacity-40">
+            <button
+              type="button"
+              disabled={capturedFrames.length === 0}
+              onClick={enrollCaptured}
+              className="aether-mono aether-os-btn-ok px-3 py-1.5 text-xs disabled:opacity-40"
+            >
               ENROLL TEMPLATE
             </button>
-            <button type="button" disabled={!camActive || !meta} onClick={verifyNow} className="font-mono-tech rounded border border-[#00E5FF]/50 bg-[#08101C] px-3 py-1.5 text-xs text-white disabled:opacity-40">
+            <button
+              type="button"
+              disabled={!camActive || !meta}
+              onClick={verifyNow}
+              className="aether-mono aether-os-btn-ghost px-3 py-1.5 text-xs disabled:opacity-40"
+            >
               VERIFY NOW
             </button>
           </div>
-          {errorMsg && <p className="mt-2 text-xs text-[#FF8080]">{errorMsg}</p>}
-          {resultMsg && <p className="mt-2 text-xs text-[#00FFA3]">{resultMsg}</p>}
+          {errorMsg && (
+            <p
+              className="mt-2 text-xs"
+              style={{ color: "rgb(var(--os-crit-rgb))" }}
+            >
+              {errorMsg}
+            </p>
+          )}
+          {resultMsg && (
+            <p
+              className="mt-2 text-xs"
+              style={{ color: "rgb(var(--os-ok-rgb))" }}
+            >
+              {resultMsg}
+            </p>
+          )}
         </HudFrame>
       </div>
 
       <div className="lg:col-span-6">
-        <HudFrame title="BIOMETRIC TEMPLATE & SECURITY BOUNDARY" badge={meta ? "ENROLLED" : "UNENROLLED"}>
+        <HudFrame
+          title="BIOMETRIC TEMPLATE & SECURITY BOUNDARY"
+          badge={meta ? "ENROLLED" : "UNENROLLED"}
+        >
           {meta ? (
-            <div className="space-y-2 text-xs text-[#CBEAF7]">
-              <div className="flex items-center gap-2 text-[#00FFA3]">
+            <div
+              className="space-y-2 text-xs"
+              style={{ color: "var(--os-text-primary)" }}
+            >
+              <div
+                className="flex items-center gap-2"
+                style={{ color: "rgb(var(--os-ok-rgb))" }}
+              >
                 <UserCheck className="h-4 w-4" /> <span>{meta.label}</span>
               </div>
-              <div className="font-mono-tech text-[11px]">QUALITY SCORE: {meta.quality_score} · SAMPLES: {meta.sample_count}</div>
-              <p className="rounded border border-[#FFB020]/30 bg-[#FF5500]/10 p-2.5 text-[11px] text-[#FFE0A3]">
+              <div
+                className="aether-mono text-[11px]"
+                style={{ color: "var(--os-text-secondary)" }}
+              >
+                QUALITY SCORE: {meta.quality_score} · SAMPLES:{" "}
+                {meta.sample_count}
+              </div>
+              <p className="aether-os-alert-warn p-2.5 text-[11px]">
                 {meta.security_note}
               </p>
-              <button type="button" onClick={purgeTemplate} className="font-mono-tech inline-flex items-center gap-1.5 rounded border border-[#FF2A2A]/50 bg-[#FF2A2A]/15 px-3 py-1.5 text-xs text-[#FF8A8A]">
+              <button
+                type="button"
+                onClick={purgeTemplate}
+                className="aether-mono aether-os-btn-crit inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              >
                 <Trash2 className="h-3.5 w-3.5" /> DELETE FACE TEMPLATE
               </button>
             </div>
           ) : (
-            <p className="font-mono-tech text-xs text-[#7DA7BE]">
-              No face template enrolled yet. Capture 1–3 well-lit frontal frames to generate an AES-256-GCM encrypted descriptor.
+            <p
+              className="aether-mono text-xs"
+              style={{ color: "var(--os-text-muted)" }}
+            >
+              No face template enrolled yet. Capture 1–3 well-lit frontal frames
+              to generate an AES-256-GCM encrypted descriptor.
             </p>
           )}
         </HudFrame>
@@ -173,10 +298,32 @@ export function FaceRecognitionView({ onLockedError }: { onLockedError: (reason:
   );
 }
 
-export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel }: SentinelProps) {
-  const { qualityTierOverride, wsStatus, wsLastUpdatedAt, wsError } = useHudStore();
-  const [events, setEvents] = useState<Array<{ id: string; event_type: string; severity: string; summary: string; created_at: string }>>([]);
-  const [sessions, setSessions] = useState<Array<{ id: string; is_current: boolean; device_label: string; ip_address: string; auth_method: string; sentinel_state: string }>>([]);
+export function SecuritySentinelView({
+  onLockedError,
+  onLockTriggered,
+  sentinel,
+}: SentinelProps) {
+  const { qualityTierOverride, wsStatus, wsLastUpdatedAt, wsError } =
+    useHudStore();
+  const [events, setEvents] = useState<
+    Array<{
+      id: string;
+      event_type: string;
+      severity: string;
+      summary: string;
+      created_at: string;
+    }>
+  >([]);
+  const [sessions, setSessions] = useState<
+    Array<{
+      id: string;
+      is_current: boolean;
+      device_label: string;
+      ip_address: string;
+      auth_method: string;
+      sentinel_state: string;
+    }>
+  >([]);
   const [policy, setPolicy] = useState({
     grace_seconds: 8,
     face_threshold: 0.68,
@@ -187,38 +334,72 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
 
   const load = useCallback(async () => {
     const [st, ev, se] = await Promise.all([
-      apiRequest<{ policy: typeof policy }>("/api/v1/sentinel/status", {}, onLockedError),
-      apiRequest<{ events: typeof events }>("/api/v1/sentinel/events", {}, onLockedError),
-      apiRequest<{ sessions: typeof sessions }>("/api/v1/sentinel/sessions", {}, onLockedError),
+      apiRequest<{ policy: typeof policy }>(
+        "/api/v1/sentinel/status",
+        {},
+        onLockedError,
+      ),
+      apiRequest<{ events: typeof events }>(
+        "/api/v1/sentinel/events",
+        {},
+        onLockedError,
+      ),
+      apiRequest<{ sessions: typeof sessions }>(
+        "/api/v1/sentinel/sessions",
+        {},
+        onLockedError,
+      ),
     ]);
     setPolicy(st.policy);
     setEvents(ev.events);
     setSessions(se.sessions);
   }, [onLockedError]);
 
-  useEffect(() => { load().catch(() => {}); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => {
+      load().catch(() => {});
+    });
+  }, [load]);
 
-  const updatePolicy = async (patch: Partial<typeof policy> & { monitoring_enabled?: boolean }) => {
-    const res = await apiRequest<{ policy: typeof policy }>("/api/v1/sentinel/config", {
-      method: "PUT",
-      body: JSON.stringify(patch),
-    }, onLockedError);
+  const updatePolicy = async (
+    patch: Partial<typeof policy> & { monitoring_enabled?: boolean },
+  ) => {
+    const res = await apiRequest<{ policy: typeof policy }>(
+      "/api/v1/sentinel/config",
+      {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      },
+      onLockedError,
+    );
     setPolicy(res.policy);
     await load();
   };
 
   const triggerManualLock = async () => {
-    await apiRequest("/api/v1/sentinel/lock", { method: "POST" }, onLockedError);
+    await apiRequest(
+      "/api/v1/sentinel/lock",
+      { method: "POST" },
+      onLockedError,
+    );
     onLockTriggered("Manual operator lock activated");
   };
 
   const triggerLockdown = async () => {
-    await apiRequest("/api/v1/sentinel/emergency-lockdown", { method: "POST" }, onLockedError);
+    await apiRequest(
+      "/api/v1/sentinel/emergency-lockdown",
+      { method: "POST" },
+      onLockedError,
+    );
     onLockTriggered("Emergency lockdown triggered");
   };
 
   const revokeSess = async (id: string) => {
-    await apiRequest(`/api/v1/sentinel/sessions/${id}`, { method: "DELETE" }, onLockedError);
+    await apiRequest(
+      `/api/v1/sentinel/sessions/${id}`,
+      { method: "DELETE" },
+      onLockedError,
+    );
     await load();
   };
 
@@ -229,7 +410,11 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
           <HudFrame
             title="SENTINEL PERIMETER // 3D"
             badge={sentinel?.state || "SECURE"}
-            accent={sentinel?.state === "GRACE_PERIOD" || sentinel?.state === "LOCKED" ? "crimson" : "cyan"}
+            accent={
+              sentinel?.state === "GRACE_PERIOD" || sentinel?.state === "LOCKED"
+                ? "crimson"
+                : "cyan"
+            }
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <DataFreshnessBadge
@@ -239,7 +424,7 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
                 error={wsError}
               />
               {sentinel?.state === "GRACE_PERIOD" && (
-                <span className="font-mono-tech animate-pulse rounded border border-[#FF2A2A] bg-[#FF2A2A]/20 px-2 py-0.5 text-[10px] text-[#FF8A8A]">
+                <span className="aether-mono aether-os-alert-crit animate-pulse px-2 py-0.5 text-[10px]">
                   AUTO-LOCK IN {sentinel.remaining_grace_seconds.toFixed(1)}s
                 </span>
               )}
@@ -247,7 +432,9 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
             <Suspense fallback={<div className="h-[190px]" />}>
               <LazySecurityVisualization
                 sentinelState={sentinel?.state || "SECURE"}
-                remainingGrace={sentinel?.remaining_grace_seconds ?? policy.grace_seconds}
+                remainingGrace={
+                  sentinel?.remaining_grace_seconds ?? policy.grace_seconds
+                }
                 qualityOverride={qualityTierOverride}
               />
             </Suspense>
@@ -260,16 +447,21 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
             accent={sentinel?.state === "GRACE_PERIOD" ? "crimson" : "cyan"}
           >
             <div className="space-y-3 text-xs">
-              <label className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5">
+              <label className="aether-os-inset flex items-center justify-between p-2.5">
                 <span>Continuous Camera Monitoring (Explicit Consent)</span>
                 <input
                   type="checkbox"
                   checked={policy.camera_monitoring_consent}
-                  onChange={(e) => updatePolicy({ monitoring_enabled: e.target.checked })}
+                  onChange={(e) =>
+                    updatePolicy({ monitoring_enabled: e.target.checked })
+                  }
                 />
               </label>
               <div>
-                <div className="font-mono-tech mb-1 flex justify-between text-[11px] text-[#8BB6CA]">
+                <div
+                  className="aether-mono mb-1 flex justify-between text-[11px]"
+                  style={{ color: "var(--os-text-secondary)" }}
+                >
                   <span>GRACE PERIOD COUNTDOWN</span>
                   <span>{policy.grace_seconds}s</span>
                 </div>
@@ -278,12 +470,18 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
                   min={3}
                   max={30}
                   value={policy.grace_seconds}
-                  onChange={(e) => updatePolicy({ grace_seconds: Number(e.target.value) })}
-                  className="w-full accent-[#00E5FF]"
+                  onChange={(e) =>
+                    updatePolicy({ grace_seconds: Number(e.target.value) })
+                  }
+                  className="w-full"
+                  style={{ accentColor: "rgb(var(--os-accent-rgb))" }}
                 />
               </div>
               <div>
-                <div className="font-mono-tech mb-1 flex justify-between text-[11px] text-[#8BB6CA]">
+                <div
+                  className="aether-mono mb-1 flex justify-between text-[11px]"
+                  style={{ color: "var(--os-text-secondary)" }}
+                >
                   <span>FACE MATCH THRESHOLD</span>
                   <span>{policy.face_threshold}</span>
                 </div>
@@ -293,16 +491,27 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
                   max={0.9}
                   step={0.02}
                   value={policy.face_threshold}
-                  onChange={(e) => updatePolicy({ face_threshold: Number(e.target.value) })}
-                  className="w-full accent-[#FFB020]"
+                  onChange={(e) =>
+                    updatePolicy({ face_threshold: Number(e.target.value) })
+                  }
+                  className="w-full"
+                  style={{ accentColor: "rgb(var(--os-warn-rgb))" }}
                 />
               </div>
 
               <div className="flex gap-2 pt-2">
-                <button type="button" onClick={triggerManualLock} className="font-hud flex flex-1 items-center justify-center gap-1.5 rounded border border-[#FFB020]/60 bg-[#FF5500]/15 py-2 text-xs text-[#FFB020]">
+                <button
+                  type="button"
+                  onClick={triggerManualLock}
+                  className="aether-mono aether-os-btn-warn flex flex-1 items-center justify-center gap-1.5 py-2 text-xs"
+                >
                   <Lock className="h-3.5 w-3.5" /> INSTANT LOCK
                 </button>
-                <button type="button" onClick={triggerLockdown} className="font-hud flex flex-1 items-center justify-center gap-1.5 rounded border border-[#FF2A2A]/70 bg-[#FF2A2A]/20 py-2 text-xs text-[#FF8A8A]">
+                <button
+                  type="button"
+                  onClick={triggerLockdown}
+                  className="aether-mono aether-os-btn-crit flex flex-1 items-center justify-center gap-1.5 py-2 text-xs"
+                >
                   <ShieldAlert className="h-3.5 w-3.5" /> EMERGENCY LOCKDOWN
                 </button>
               </div>
@@ -311,22 +520,51 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
         </div>
 
         <div className="lg:col-span-7">
-          <HudFrame title="ACTIVE SESSIONS & REVOCATION" badge={`${sessions.length} ACTIVE`}>
+          <HudFrame
+            title="ACTIVE SESSIONS & REVOCATION"
+            badge={`${sessions.length} ACTIVE`}
+          >
             <div className="space-y-2">
               {sessions.map((s) => (
-                <div key={s.id} className="flex items-center justify-between rounded border border-[#00E5FF]/20 bg-[#04070D]/80 p-2.5 text-xs">
+                <div
+                  key={s.id}
+                  className="aether-os-inset flex items-center justify-between p-2.5 text-xs"
+                >
                   <div>
-                    <div className="flex items-center gap-2 font-semibold text-white">
-                      <ShieldCheck className="h-4 w-4 text-[#00E5FF]" />
+                    <div
+                      className="flex items-center gap-2 font-semibold"
+                      style={{ color: "var(--os-text-primary)" }}
+                    >
+                      <ShieldCheck
+                        className="h-4 w-4"
+                        style={{ color: "rgb(var(--os-accent-rgb))" }}
+                      />
                       {s.device_label}
-                      {s.is_current && <span className="font-mono-tech rounded bg-[#00E5FF]/20 px-1.5 py-0.5 text-[9px] text-[#00E5FF]">CURRENT</span>}
+                      {s.is_current && (
+                        <span
+                          className="aether-mono border px-1.5 py-0.5 text-[9px]"
+                          style={{
+                            borderColor: "rgb(var(--os-accent-rgb) / 0.45)",
+                            color: "rgb(var(--os-accent-rgb))",
+                          }}
+                        >
+                          CURRENT
+                        </span>
+                      )}
                     </div>
-                    <div className="font-mono-tech text-[10px] text-[#7DA7BE]">
+                    <div
+                      className="aether-mono text-[10px]"
+                      style={{ color: "var(--os-text-muted)" }}
+                    >
                       {s.ip_address} · {s.auth_method} · {s.sentinel_state}
                     </div>
                   </div>
                   {!s.is_current && (
-                    <button type="button" onClick={() => revokeSess(s.id)} className="font-mono-tech rounded border border-[#FF2A2A]/50 bg-[#FF2A2A]/15 px-2.5 py-1 text-[10px] text-[#FF8A8A]">
+                    <button
+                      type="button"
+                      onClick={() => revokeSess(s.id)}
+                      className="aether-mono aether-os-btn-crit px-2.5 py-1 text-[10px]"
+                    >
                       REVOKE
                     </button>
                   )}
@@ -337,19 +575,48 @@ export function SecuritySentinelView({ onLockedError, onLockTriggered, sentinel 
         </div>
       </div>
 
-      <HudFrame title="SECURITY EVENT TIMELINE" badge={`${events.length} EVENTS`}>
+      <HudFrame
+        title="SECURITY EVENT TIMELINE"
+        badge={`${events.length} EVENTS`}
+      >
         <div className="max-h-64 space-y-1.5 overflow-y-auto">
           {events.map((e) => (
-            <div key={e.id} className="font-mono-tech flex flex-wrap items-center justify-between gap-2 rounded border border-[#00E5FF]/15 bg-[#04070D]/80 px-3 py-1.5 text-[11px]">
+            <div
+              key={e.id}
+              className="aether-mono aether-os-inset flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+            >
               <div className="flex items-center gap-2">
-                <span className={`rounded px-1.5 py-0.5 text-[9px] uppercase ${
-                  e.severity === "critical" ? "bg-[#FF2A2A]/25 text-[#FF8A8A]" : e.severity === "warning" ? "bg-[#FF5500]/25 text-[#FFB020]" : "bg-[#00E5FF]/15 text-[#00E5FF]"
-                }`}>
+                <span
+                  className="border px-1.5 py-0.5 text-[9px] uppercase"
+                  style={
+                    e.severity === "critical"
+                      ? {
+                          borderColor: "rgb(var(--os-crit-rgb) / 0.5)",
+                          color: "rgb(var(--os-crit-rgb))",
+                        }
+                      : e.severity === "warning"
+                        ? {
+                            borderColor: "rgb(var(--os-warn-rgb) / 0.5)",
+                            color: "rgb(var(--os-warn-rgb))",
+                          }
+                        : {
+                            borderColor: "rgb(var(--os-accent-rgb) / 0.45)",
+                            color: "rgb(var(--os-accent-rgb))",
+                          }
+                  }
+                >
                   {e.event_type}
                 </span>
-                <span className="text-[#D4EFFB]">{e.summary}</span>
+                <span style={{ color: "var(--os-text-primary)" }}>
+                  {e.summary}
+                </span>
               </div>
-              <span className="text-[10px] text-[#6E92A6]">{new Date(e.created_at).toLocaleString()}</span>
+              <span
+                className="text-[10px]"
+                style={{ color: "var(--os-text-muted)" }}
+              >
+                {new Date(e.created_at).toLocaleString()}
+              </span>
             </div>
           ))}
         </div>
