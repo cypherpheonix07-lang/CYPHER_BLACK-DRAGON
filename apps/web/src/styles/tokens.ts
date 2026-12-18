@@ -15,7 +15,7 @@ export const AETHER_TOKENS = {
     textSecondary: "#C0AD98",
     textMuted: "#887A6A",
     borderSubtle: "#403329",
-    borderFocus: "#00D9F5",
+    borderFocus: "#E5A15A",
     success: "#96B882",
     warning: "#EEAC54",
     critical: "#D25B45",
