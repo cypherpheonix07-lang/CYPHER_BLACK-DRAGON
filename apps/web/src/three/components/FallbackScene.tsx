@@ -10,14 +10,14 @@ interface FallbackSceneProps {
 export function FallbackScene({
   title,
   subtitle = "Accessible 2D tactical projection (WebGL disabled or reduced-motion active)",
-  accentColor = "#00E5FF",
+  accentColor = "#E5A15A",
   children,
 }: FallbackSceneProps) {
   return (
     <div
       role="region"
       aria-label={title}
-      className="relative flex min-h-[220px] w-full flex-col items-center justify-center overflow-hidden rounded border border-[#00E5FF]/25 bg-[#04070D]/90 p-4 text-center"
+      className="relative flex min-h-[220px] w-full flex-col items-center justify-center overflow-hidden rounded border border-[#00E5FF]/25 bg-[#090807]/90 p-4 text-center"
     >
       <div
         aria-hidden="true"
@@ -33,8 +33,8 @@ export function FallbackScene({
         >
           <span className="h-4 w-4 rotate-45 border" style={{ borderColor: accentColor }} />
         </div>
-        <p className="font-hud text-xs font-semibold tracking-[0.2em] text-[#EAF7FF] uppercase">{title}</p>
-        <p className="font-mono-tech mt-1 max-w-sm text-[10px] text-[#8DA6B8]">{subtitle}</p>
+        <p className="font-hud text-xs font-semibold tracking-[0.2em] text-[#F1E7D8] uppercase">{title}</p>
+        <p className="font-mono-tech mt-1 max-w-sm text-[10px] text-[#A99B8A]">{subtitle}</p>
         {children && <div className="mt-3">{children}</div>}
       </div>
     </div>

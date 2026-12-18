@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type AetherPaletteId = "cyan" | "blue" | "ember" | "ice" | "light";
+export type AetherPaletteId = "ember" | "titanium" | "obsidian" | "light";
 
 export interface PaletteSpec {
   id: AetherPaletteId;
@@ -25,124 +25,55 @@ export interface PaletteSpec {
 }
 
 export const AETHER_PALETTES: Record<AetherPaletteId, PaletteSpec> = {
-  cyan: {
-    id: "cyan",
-    label: "CYAN",
-    swatchHex: "#22d3ee",
-    isLight: false,
-    accentRgb: "34 211 238",
-    accentSecRgb: "56 189 248",
-    warnRgb: "245 158 11",
-    critRgb: "244 63 94",
-    okRgb: "35 217 154",
-    borderRgb: "56 189 248",
-    bgCanvas: "#02060b",
-    bgSurface: "#040a12",
-    bgElevated: "#081320",
-    textPrimary: "#e6f4fa",
-    textSecondary: "#96b3c6",
-    textMuted: "#738fa1",
-    onAccent: "#02060b",
-    gridLine: "rgba(56, 189, 248, 0.055)",
-    shadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-  },
-  blue: {
-    id: "blue",
-    label: "BLUE",
-    swatchHex: "#3b82f6",
-    isLight: false,
-    accentRgb: "59 130 246",
-    accentSecRgb: "96 165 250",
-    warnRgb: "245 158 11",
-    critRgb: "244 63 94",
-    okRgb: "35 217 154",
-    borderRgb: "59 130 246",
-    bgCanvas: "#02050e",
-    bgSurface: "#050c1b",
-    bgElevated: "#0b1730",
-    textPrimary: "#e8f0fe",
-    textSecondary: "#9bb7e0",
-    textMuted: "#7491bd",
-    onAccent: "#02050e",
-    gridLine: "rgba(59, 130, 246, 0.06)",
-    shadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-  },
   ember: {
-    id: "ember",
-    label: "EMBER",
-    swatchHex: "#f97316",
-    isLight: false,
-    accentRgb: "249 115 22",
-    accentSecRgb: "251 191 36",
-    warnRgb: "251 191 36",
-    critRgb: "239 68 68",
-    okRgb: "52 211 153",
-    borderRgb: "249 115 22",
-    bgCanvas: "#090503",
-    bgSurface: "#120b07",
-    bgElevated: "#1c120c",
-    textPrimary: "#fff2e6",
-    textSecondary: "#d4ae96",
-    textMuted: "#9e7e6a",
-    onAccent: "#090503",
-    gridLine: "rgba(249, 115, 22, 0.055)",
-    shadow: "0 10px 30px rgba(0, 0, 0, 0.48)",
+    id: "ember", label: "EMBER", swatchHex: "#E5A15A", isLight: false,
+    accentRgb: "229 161 90", accentSecRgb: "190 120 68", warnRgb: "238 172 84",
+    critRgb: "210 91 69", okRgb: "150 184 130", borderRgb: "169 119 78",
+    bgCanvas: "#090807", bgSurface: "#13100D", bgElevated: "#211810",
+    textPrimary: "#F1E7D8", textSecondary: "#C0AD98", textMuted: "#887A6A",
+    onAccent: "#17100A", gridLine: "rgba(190, 135, 88, 0.055)",
+    shadow: "0 12px 32px rgba(0, 0, 0, 0.48)",
   },
-  ice: {
-    id: "ice",
-    label: "ICE",
-    swatchHex: "#e2e8f0",
-    isLight: false,
-    accentRgb: "226 232 240",
-    accentSecRgb: "148 163 184",
-    warnRgb: "245 158 11",
-    critRgb: "248 113 113",
-    okRgb: "52 211 153",
-    borderRgb: "148 163 184",
-    bgCanvas: "#030508",
-    bgSurface: "#090d12",
-    bgElevated: "#111821",
-    textPrimary: "#f8fafc",
-    textSecondary: "#a7b8cc",
-    textMuted: "#7d90a6",
-    onAccent: "#030508",
-    gridLine: "rgba(148, 163, 184, 0.055)",
-    shadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+  titanium: {
+    id: "titanium", label: "TITANIUM", swatchHex: "#C7BDAE", isLight: false,
+    accentRgb: "199 189 174", accentSecRgb: "159 145 126", warnRgb: "225 162 82",
+    critRgb: "205 86 69", okRgb: "150 184 130", borderRgb: "143 132 118",
+    bgCanvas: "#080808", bgSurface: "#121212", bgElevated: "#1C1B19",
+    textPrimary: "#F0EDE7", textSecondary: "#B8B1A6", textMuted: "#858078",
+    onAccent: "#11100E", gridLine: "rgba(190, 180, 164, 0.05)",
+    shadow: "0 12px 32px rgba(0, 0, 0, 0.48)",
+  },
+  obsidian: {
+    id: "obsidian", label: "OBSIDIAN", swatchHex: "#B8784D", isLight: false,
+    accentRgb: "184 120 77", accentSecRgb: "139 83 51", warnRgb: "220 151 69",
+    critRgb: "205 86 69", okRgb: "150 184 130", borderRgb: "135 88 58",
+    bgCanvas: "#060606", bgSurface: "#10100F", bgElevated: "#1A1714",
+    textPrimary: "#F0E8DE", textSecondary: "#B5A391", textMuted: "#827568",
+    onAccent: "#120D08", gridLine: "rgba(184, 120, 77, 0.045)",
+    shadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
   },
   light: {
-    id: "light",
-    label: "LIGHT",
-    swatchHex: "#0369a1",
-    isLight: true,
-    accentRgb: "3 105 161",
-    accentSecRgb: "29 78 216",
-    warnRgb: "180 83 9",
-    critRgb: "185 28 28",
-    okRgb: "4 120 87",
-    borderRgb: "100 116 139",
-    bgCanvas: "#f1f5f9",
-    bgSurface: "#ffffff",
-    bgElevated: "#e2e8f0",
-    textPrimary: "#0f172a",
-    textSecondary: "#334155",
-    textMuted: "#475569",
-    onAccent: "#ffffff",
-    gridLine: "rgba(15, 23, 42, 0.05)",
-    shadow: "0 6px 18px rgba(15, 23, 42, 0.08)",
+    id: "light", label: "LIGHT", swatchHex: "#A66A3F", isLight: true,
+    accentRgb: "151 91 48", accentSecRgb: "174 119 78", warnRgb: "164 103 36",
+    critRgb: "160 54 42", okRgb: "52 112 76", borderRgb: "160 136 111",
+    bgCanvas: "#F0EBE3", bgSurface: "#FAF8F4", bgElevated: "#E7DFD4",
+    textPrimary: "#25201B", textSecondary: "#51483E", textMuted: "#776B5D",
+    onAccent: "#FFFFFF", gridLine: "rgba(96, 73, 51, 0.07)",
+    shadow: "0 8px 22px rgba(36, 27, 18, 0.1)",
   },
 };
 
 const STORAGE_KEY = "aether_os_palette";
 
 function readInitialPalette(): AetherPaletteId {
-  if (typeof window === "undefined") return "cyan";
+  if (typeof window === "undefined") return "ember";
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY) as AetherPaletteId | null;
     if (raw && raw in AETHER_PALETTES) return raw;
   } catch {
-    // ignore storage restriction
+    // Storage may be unavailable in restricted browser contexts.
   }
-  return "cyan";
+  return "ember";
 }
 
 export function applyPaletteToDocument(id: AetherPaletteId): void {
@@ -180,13 +111,12 @@ export const useAetherThemeStore = create<AetherThemeState>((set, get) => ({
     try {
       window.localStorage.setItem(STORAGE_KEY, id);
     } catch {
-      // ignore
+      // Storage may be unavailable in restricted browser contexts.
     }
     set({ palette: id });
   },
   toggleLightMode: () => {
-    const cur = get().palette;
-    const next: AetherPaletteId = cur === "light" ? "cyan" : "light";
+    const next: AetherPaletteId = get().palette === "light" ? "ember" : "light";
     get().setPalette(next);
   },
 }));

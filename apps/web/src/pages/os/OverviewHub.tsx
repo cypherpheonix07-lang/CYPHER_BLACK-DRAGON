@@ -1,38 +1,66 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, RefreshCw, Send } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bot, BrainCircuit, CalendarDays, CheckCircle2, CircleDot, Cpu, Database, Network, RefreshCw, Send, ShieldCheck, Workflow, Zap } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
 import { ApprovalDecisionCard } from "../../components/os/AffectAgentCards";
 import { OsSparkline } from "../../components/os/OsCharts";
-import {
-  OsPanel,
-  SegmentedMeter,
-  StatusPill,
-} from "../../components/os/OsPrimitives";
-import { RadialFleetCore } from "../../components/os/RadialFleetCore";
-import {
-  cognitiveOsApi,
-  type AgentListResponse,
-  type OverviewResponse,
-  type UsageSummaryResponse,
-} from "../../services/cognitiveOsApi";
-import type {
-  CoreVisualState,
-  LiveTelemetry,
-  ModuleId,
-  UserProfileInfo,
-} from "../../types/aether";
+import { StatusPill } from "../../components/os/OsPrimitives";
+import { cognitiveOsApi, type AgentListResponse, type OverviewResponse, type UsageSummaryResponse } from "../../services/cognitiveOsApi";
+import type { CoreVisualState, LiveTelemetry, ModuleId, UserProfileInfo } from "../../types/aether";
+import { AetherCoreReactor } from "../../three/components/AetherCoreReactor";
+import "../../styles/aether-command-centre.css";
+
+function CommandPanel({ title, index, badge, action, children, className = "" }: {
+  title: string; index: string; badge?: string; action?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <section className={"aether-command-panel " + className}>
+      <header className="aether-command-panel-head">
+        <div className="flex min-w-0 items-center gap-2"><span className="aether-command-index">{index}</span><h2>{title}</h2></div>
+        <div className="flex shrink-0 items-center gap-2">{action}{badge && <span className="aether-command-badge">{badge}</span>}</div>
+      </header>
+      <div className="aether-command-panel-body">{children}</div>
+    </section>
+  );
+}
+
+function MetricBar({ label, percent, value, detail }: { label: string; percent: number | null; value: string; detail?: string }) {
+  const safePercent = percent === null ? 0 : Math.min(100, Math.max(0, percent));
+  const tone = safePercent >= 90 ? "critical" : safePercent >= 72 ? "warning" : "normal";
+  return (
+    <div className="aether-metric-row">
+      <div className="flex items-end justify-between gap-2"><span className="aether-metric-label">{label}</span><span className="aether-metric-value">{value}</span></div>
+      <div className="aether-metric-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0}>
+        <span className={"aether-metric-fill " + tone} style={{ width: safePercent + "%" }} />
+      </div>
+      {detail && <div className="aether-metric-detail">{detail}</div>}
+    </div>
+  );
+}
+
+function OrbitAction({ icon: Icon, label, slot, onClick }: { icon: LucideIcon; label: string; slot: string; onClick: () => void }) {
+  return <button type="button" className={"aether-orbit-action " + slot} onClick={onClick}><span className="aether-orbit-icon"><Icon className="h-4 w-4" /></span><span className="aether-orbit-label">{label}</span></button>;
+}
+
+function formatRate(value: number | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "N/A";
+  return value >= 1024 ? (value / 1024).toFixed(2) + " MB/s" : value.toFixed(0) + " KB/s";
+}
+
+function formatUptime(seconds: number | undefined): string {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) return "N/A";
+  const hours = Math.floor(seconds / 3600);
+  const days = Math.floor(hours / 24);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return days > 0 ? days + "d " + (hours % 24) + "h" : hours > 0 ? hours + "h " + minutes + "m" : minutes + "m";
+}
 
 export function OverviewHub({
-  user,
-  telemetry,
-  coreState,
-  onNavigate,
-  onLockedError,
+  user, telemetry, coreState, onNavigate, onLockedError, reducedMotion = false, performanceMode = false,
 }: {
-  user: UserProfileInfo;
-  telemetry: LiveTelemetry | null;
-  coreState: CoreVisualState;
-  onNavigate: (mod: ModuleId) => void;
-  onLockedError: (reason: string) => void;
+  user: UserProfileInfo; telemetry: LiveTelemetry | null; coreState: CoreVisualState;
+  onNavigate: (mod: ModuleId) => void; onLockedError: (reason: string) => void;
+  reducedMotion?: boolean; performanceMode?: boolean;
 }) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [agentsData, setAgentsData] = useState<AgentListResponse | null>(null);
@@ -42,6 +70,7 @@ export function OverviewHub({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [quickPrompt, setQuickPrompt] = useState("");
   const [dispatching, setDispatching] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
   const loadAll = useCallback(async () => {
     setError(null);
@@ -51,478 +80,170 @@ export function OverviewHub({
         cognitiveOsApi.getAgentsAndTasks(onLockedError),
         cognitiveOsApi.getUsageSummary(onLockedError),
       ]);
-      setOverview(ov);
-      setAgentsData(ag);
-      setUsage(us);
+      setOverview(ov); setAgentsData(ag); setUsage(us);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load Cognitive OS overview",
-      );
-    } finally {
-      setLoading(false);
-    }
+      setError(err instanceof Error ? err.message : "Unable to synchronize the command centre.");
+    } finally { setLoading(false); }
   }, [onLockedError]);
 
+  useEffect(() => { queueMicrotask(() => { void loadAll(); }); }, [loadAll]);
   useEffect(() => {
-    queueMicrotask(() => {
-      void loadAll();
-    });
-  }, [loadAll]);
+    const interval = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const handleDecision = async (taskId: string, approved: boolean) => {
     setBusyId(taskId);
-    try {
-      await cognitiveOsApi.decideApproval(taskId, approved, onLockedError);
-      await loadAll();
-    } finally {
-      setBusyId(null);
-    }
+    try { await cognitiveOsApi.decideApproval(taskId, approved, onLockedError); await loadAll(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Approval decision could not be completed."); }
+    finally { setBusyId(null); }
   };
 
-  const handleQuickCommand = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickPrompt.trim() || dispatching) return;
-    setDispatching(true);
+  const handleQuickCommand = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const prompt = quickPrompt.trim();
+    if (!prompt || dispatching) return;
+    setDispatching(true); setError(null);
     try {
-      await cognitiveOsApi.dispatchTask(
-        { prompt: quickPrompt.trim(), model_identifier: "auto" },
-        onLockedError,
-      );
-      setQuickPrompt("");
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Command dispatch failed");
-    } finally {
-      setDispatching(false);
-    }
+      await cognitiveOsApi.dispatchTask({ prompt, model_identifier: "auto" }, onLockedError);
+      setQuickPrompt(""); await loadAll();
+    } catch (err) { setError(err instanceof Error ? err.message : "Command dispatch failed."); }
+    finally { setDispatching(false); }
   };
 
-  const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const specialists = (agentsData?.agents ?? []).filter(
-    (a) => a.specialist_role !== "SPECIALIST",
-  );
-  const spendSpark = (usage?.daily_14d ?? []).map((d) => d.total_usd);
-  const hourPulse = telemetry
-    ? [
-        telemetry.cpu.percent * 0.6,
-        telemetry.cpu.percent,
-        telemetry.memory.percent * 0.85,
-        telemetry.cpu.percent * 0.9,
-      ]
-    : [0, 0];
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "GOOD MORNING" : hour < 18 ? "GOOD AFTERNOON" : "GOOD EVENING";
+  const timeText = now.toLocaleTimeString("en-GB", { hour12: false });
+  const dateText = now.toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }).toUpperCase();
+  const specialists = (agentsData?.agents ?? []).filter((agent) => agent.specialist_role !== "SPECIALIST");
+  const activeAgents = specialists.filter((agent) => agent.is_enabled);
+  const pendingCount = overview?.fleet.pending_approvals ?? 0;
+  const runningCount = overview?.fleet.running_tasks ?? 0;
+  const spendSpark = (usage?.daily_14d ?? []).map((day) => day.total_usd);
+  const cpu = telemetry?.cpu.percent ?? null;
+  const memory = telemetry?.memory.percent ?? null;
+  const disk = telemetry?.disks?.[0] ?? null;
+  const budgetUsedPct = usage && usage.budget.monthly_limit_usd > 0 ? (usage.budget.spent_month_usd / usage.budget.monthly_limit_usd) * 100 : 0;
+  const orbitalLinks: Array<{ id: ModuleId; label: string; icon: LucideIcon; slot: string }> = [
+    { id: "ai-assistant", label: "INTELLIGENCE", icon: BrainCircuit, slot: "top" },
+    { id: "agents", label: "AGENT FLEET", icon: Bot, slot: "upper-right" },
+    { id: "research", label: "RESEARCH", icon: Database, slot: "lower-right" },
+    { id: "automation", label: "AUTOMATION", icon: Workflow, slot: "bottom" },
+    { id: "security", label: "SECURITY", icon: ShieldCheck, slot: "lower-left" },
+    { id: "memory", label: "MEMORY", icon: Zap, slot: "upper-left" },
+  ];
 
   return (
-    <div className="space-y-4">
-      {error && (
-        <div
-          role="alert"
-          className="aether-mono flex items-center justify-between border px-3 py-2 text-xs"
-          style={{
-            borderColor: "rgb(var(--os-crit-rgb) / 0.5)",
-            backgroundColor: "rgb(var(--os-crit-rgb) / 0.1)",
-            color: "rgb(var(--os-crit-rgb))",
-          }}
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={loadAll}
-            className="inline-flex items-center gap-1 underline"
-          >
-            <RefreshCw className="h-3 w-3" /> Retry
-          </button>
+    <div className="aether-command-centre">
+      <div className="aether-command-heading">
+        <div><div className="aether-command-kicker">AETHER / LOCAL COGNITIVE ENVIRONMENT</div><h1>{greeting}, <span>{user.callsign || user.display_name}</span></h1>
+          <p>{loading ? "Synchronizing cognitive state and local telemetry..." : (overview?.fleet.closed_24h ?? 0) + " tasks completed in 24 hours · " + pendingCount + " awaiting operator approval."}</p>
         </div>
-      )}
-
-      {/* 3-Column Hub-and-Spoke Overview Grid (Screenshot 06 Architecture) */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        {/* LEFT COLUMN (Telemetry / Limits / Schedule / Pulse) */}
-        <div className="order-2 space-y-4 lg:order-1 lg:col-span-3">
-          <OsPanel
-            title="MODEL & QUOTA LIMITS"
-            badge={
-              usage?.external_quota_limits.status === "unavailable"
-                ? "EXTERNAL N/A"
-                : "OK"
-            }
-            badgeTone="muted"
-          >
-            <div className="space-y-2.5 text-xs">
-              <div>
-                <div className="aether-mono mb-1 flex justify-between text-[10.5px]">
-                  <span>GATEWAY REQUESTS</span>
-                  <span style={{ color: "rgb(var(--os-accent-rgb))" }}>
-                    {overview?.gateway.totals.requests ?? 0} REQ
-                  </span>
-                </div>
-                <SegmentedMeter
-                  value={
-                    overview?.gateway.totals.requests
-                      ? Math.min(100, overview.gateway.totals.requests * 5)
-                      : 0
-                  }
-                  segments={18}
-                  label="Gateway activity"
-                />
-              </div>
-              <div>
-                <div className="aether-mono mb-1 flex justify-between text-[10.5px]">
-                  <span>MONTHLY BUDGET USED</span>
-                  <span style={{ color: "rgb(var(--os-accent-rgb))" }}>
-                    ${usage?.budget.spent_month_usd.toFixed(2) ?? "0.00"} / $
-                    {usage?.budget.monthly_limit_usd.toFixed(0) ?? "120"}
-                  </span>
-                </div>
-                <SegmentedMeter
-                  value={usage?.budget.spent_month_usd ?? 0}
-                  max={usage?.budget.monthly_limit_usd ?? 120}
-                  warnAt={usage?.budget.alert_threshold_pct ?? 80}
-                  segments={18}
-                  label="Monthly spend budget"
-                />
-              </div>
-              <p
-                className="text-[11px]"
-                style={{ color: "var(--os-text-muted)" }}
-              >
-                External 5h/weekly quota windows unavailable from provider SDKs.
-              </p>
-            </div>
-          </OsPanel>
-
-          <OsPanel
-            title="TODAY / SCHEDULE"
-            badge={`${overview?.schedule_preview.filter((s) => s.is_enabled).length ?? 0} ACTIVE`}
-            rightSlot={
-              <button
-                type="button"
-                onClick={() => onNavigate("schedules")}
-                className="aether-mono text-[10px] underline"
-                style={{ color: "rgb(var(--os-accent-rgb))" }}
-              >
-                VIEW
-              </button>
-            }
-          >
-            {overview && overview.schedule_preview.length > 0 ? (
-              <ul className="space-y-2 text-xs">
-                {overview.schedule_preview.slice(0, 5).map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="truncate font-medium">{item.name}</span>
-                    <StatusPill
-                      label={item.is_enabled ? item.trigger_type : "PAUSED"}
-                      tone={item.is_enabled ? "accent" : "muted"}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p
-                className="aether-mono text-[11px]"
-                style={{ color: "var(--os-text-muted)" }}
-              >
-                No scheduled automations configured.
-              </p>
-            )}
-          </OsPanel>
-
-          <OsPanel
-            title="HOST & FLEET PULSE"
-            badge={telemetry ? "PSUTIL LIVE" : "OFFLINE"}
-            badgeTone={telemetry ? "ok" : "warn"}
-          >
-            <div className="mb-2 flex items-baseline justify-between">
-              <div>
-                <span className="text-2xl font-bold">
-                  {overview?.fleet.total_tasks ?? 0}
-                </span>
-                <span
-                  className="aether-mono ml-1.5 text-[10px]"
-                  style={{ color: "var(--os-text-muted)" }}
-                >
-                  TOTAL TASKS
-                </span>
-              </div>
-              <span
-                className="aether-mono text-xs"
-                style={{ color: "rgb(var(--os-accent-rgb))" }}
-              >
-                CPU{" "}
-                {telemetry ? `${Math.round(telemetry.cpu.percent)}%` : "N/A"} ·
-                RAM{" "}
-                {telemetry ? `${Math.round(telemetry.memory.percent)}%` : "N/A"}
-              </span>
-            </div>
-            <OsSparkline
-              values={hourPulse}
-              height={42}
-              ariaLabel="Host telemetry pulse"
-            />
-          </OsPanel>
-        </div>
-
-        {/* CENTER COLUMN (Greeting + Cognitive Core Dial + Command + Waiting On You) */}
-        <div className="order-1 flex flex-col items-center space-y-4 lg:order-2 lg:col-span-6">
-          <div className="text-center">
-            <h1
-              className="text-2xl font-semibold tracking-tight sm:text-3xl"
-              style={{ color: "var(--os-text-primary)" }}
-            >
-              {greeting},{" "}
-              <span style={{ color: "rgb(var(--os-accent-rgb))" }}>
-                {user.callsign || user.display_name}
-              </span>
-              .
-            </h1>
-            <p
-              className="mt-1 text-xs sm:text-sm"
-              style={{ color: "var(--os-text-secondary)" }}
-            >
-              {loading
-                ? "Synchronizing Cognitive State Engine..."
-                : `${overview?.fleet.closed_24h ?? 0} tasks completed in 24h · ${overview?.fleet.pending_approvals ?? 0} awaiting your approval.`}
-            </p>
-          </div>
-
-          <RadialFleetCore
-            activeAgents={
-              specialists.filter((s) => s.is_enabled).length ||
-              overview?.fleet.specialists_count ||
-              5
-            }
-            totalAgents={overview?.fleet.total_agents || 5}
-            pendingApprovals={overview?.fleet.pending_approvals ?? 0}
-            runningTasks={overview?.fleet.running_tasks ?? 0}
-            coreState={coreState}
-            onClick={() => onNavigate("agents")}
-          />
-
-          {/* Quick Cognitive Directive Dispatch */}
-          <form
-            onSubmit={handleQuickCommand}
-            className="aether-os-panel flex w-full items-center gap-2 px-3 py-2"
-          >
-            <span
-              className="aether-mono shrink-0 text-[10px] font-bold"
-              style={{ color: "rgb(var(--os-accent-rgb))" }}
-            >
-              DIRECTIVE
-            </span>
-            <input
-              value={quickPrompt}
-              onChange={(e) => setQuickPrompt(e.target.value)}
-              placeholder="Ask CORE to inspect, research, verify, or schedule..."
-              aria-label="Cognitive directive input"
-              className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-              style={{ color: "var(--os-text-primary)" }}
-            />
-            <button
-              type="submit"
-              disabled={dispatching}
-              className="aether-mono aether-os-focus inline-flex min-h-[34px] items-center gap-1 px-3 py-1 text-[10px] font-bold uppercase disabled:opacity-50"
-              style={{
-                backgroundColor: "rgb(var(--os-accent-rgb))",
-                color: "var(--os-on-accent, #02060b)",
-              }}
-            >
-              <Send className="h-3 w-3" /> {dispatching ? "ROUTING" : "RUN"}
-            </button>
-          </form>
-
-          {/* WAITING ON YOU Inline Approval Queue */}
-          <OsPanel
-            title="WAITING ON YOU"
-            badge={`${overview?.fleet.pending_approvals ?? 0} PENDING`}
-            badgeTone={
-              (overview?.fleet.pending_approvals ?? 0) > 0 ? "warn" : "ok"
-            }
-            rightSlot={
-              <button
-                type="button"
-                onClick={() => onNavigate("approvals")}
-                className="aether-mono inline-flex items-center gap-1 text-[10px] underline"
-                style={{ color: "rgb(var(--os-accent-rgb))" }}
-              >
-                OPEN QUEUE <ArrowRight className="h-3 w-3" />
-              </button>
-            }
-            className="w-full"
-          >
-            {overview && overview.waiting_on_you.length > 0 ? (
-              <div className="space-y-2">
-                {overview.waiting_on_you.map((item) => (
-                  <ApprovalDecisionCard
-                    key={item.id}
-                    id={item.id}
-                    agentLabel={item.agent_slug
-                      .replace("_agent", "")
-                      .toUpperCase()}
-                    title={item.title}
-                    timestamp={item.created_at}
-                    busy={busyId === item.id}
-                    onApprove={(id) => handleDecision(id, true)}
-                    onDeny={(id) => handleDecision(id, false)}
-                    onInspect={() => onNavigate("approvals")}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div
-                className="aether-mono py-3 text-center text-xs"
-                style={{ color: "var(--os-text-secondary)" }}
-              >
-                Queue clear — no pending mutations require operator sign-off.
-              </div>
-            )}
-          </OsPanel>
-        </div>
-
-        {/* RIGHT COLUMN (Spend / Specialist Roster / Activity Live) */}
-        <div className="order-3 space-y-4 lg:order-3 lg:col-span-3">
-          <OsPanel
-            title="SPEND TODAY"
-            badge={usage ? `$${usage.totals.today_usd.toFixed(4)}` : "$0.00"}
-            rightSlot={
-              <button
-                type="button"
-                onClick={() => onNavigate("usage")}
-                className="aether-mono text-[10px] underline"
-                style={{ color: "rgb(var(--os-accent-rgb))" }}
-              >
-                USAGE
-              </button>
-            }
-          >
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-2xl font-bold">
-                ${overview?.spend.today_usd.toFixed(3) ?? "0.000"}
-              </span>
-              <span
-                className="aether-mono text-[10px]"
-                style={{ color: "var(--os-text-muted)" }}
-              >
-                TOTAL ${overview?.spend.total_usd.toFixed(3) ?? "0.000"}
-              </span>
-            </div>
-            <OsSparkline
-              values={spendSpark}
-              height={54}
-              filled
-              ariaLabel="14-day spend trend"
-            />
-            <div
-              className="aether-mono mt-2 flex flex-wrap gap-3 text-[10px]"
-              style={{ color: "var(--os-text-secondary)" }}
-            >
-              {Object.entries(overview?.spend.today_by_provider ?? {}).map(
-                ([prov, usd]) => (
-                  <span key={prov}>
-                    {prov.toUpperCase()}: ${usd.toFixed(4)}
-                  </span>
-                ),
-              )}
-            </div>
-          </OsPanel>
-
-          <OsPanel
-            title="SPECIALIST ROSTER"
-            badge={`${specialists.length} CORE`}
-            rightSlot={
-              <button
-                type="button"
-                onClick={() => onNavigate("agents")}
-                className="aether-mono text-[10px] underline"
-                style={{ color: "rgb(var(--os-accent-rgb))" }}
-              >
-                FLEET
-              </button>
-            }
-          >
-            <ul className="space-y-2 text-xs">
-              {(specialists.length > 0
-                ? specialists
-                : (agentsData?.agents.slice(0, 5) ?? [])
-              ).map((ag) => (
-                <li key={ag.slug}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate("agents")}
-                    className="aether-os-focus flex w-full items-center justify-between py-0.5 text-left"
-                  >
-                    <div>
-                      <span
-                        className="aether-mono text-[11px] font-semibold"
-                        style={{ color: "var(--os-text-primary)" }}
-                      >
-                        {ag.specialist_role}
-                      </span>
-                      <span
-                        className="aether-mono ml-2 text-[10px]"
-                        style={{ color: "var(--os-text-muted)" }}
-                      >
-                        {ag.preferred_model ?? "auto"}
-                      </span>
-                    </div>
-                    <StatusPill
-                      label={ag.is_enabled ? ag.status.toUpperCase() : "PAUSED"}
-                      tone={ag.is_enabled ? "accent" : "muted"}
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </OsPanel>
-
-          <OsPanel title="RECENT ACTIVITY" badge="AUDIT LOG" badgeTone="ok">
-            {overview && overview.recent_activity.length > 0 ? (
-              <ul className="space-y-1.5 text-[11px]">
-                {overview.recent_activity.slice(0, 6).map((ev) => (
-                  <li
-                    key={ev.id}
-                    className="flex items-start justify-between gap-2"
-                  >
-                    <span
-                      className="truncate"
-                      style={{ color: "var(--os-text-secondary)" }}
-                    >
-                      <strong
-                        className="aether-mono"
-                        style={{ color: "rgb(var(--os-accent-rgb))" }}
-                      >
-                        {ev.action}
-                      </strong>{" "}
-                      · {ev.resource}
-                    </span>
-                    <span
-                      className="aether-mono shrink-0 text-[9.5px]"
-                      style={{ color: "var(--os-text-muted)" }}
-                    >
-                      {new Date(ev.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p
-                className="aether-mono text-[11px]"
-                style={{ color: "var(--os-text-muted)" }}
-              >
-                No audit entries recorded in this session yet.
-              </p>
-            )}
-          </OsPanel>
+        <div className="aether-command-heading-meta">
+          <div className="aether-command-live-state"><span className={"aether-state-indicator " + (telemetry ? "is-live" : "is-idle")} /><span>{telemetry ? "LOCAL TELEMETRY LIVE" : "TELEMETRY UNAVAILABLE"}</span></div>
+          <div className="aether-command-time">{timeText}</div><div className="aether-command-date">{dateText}</div>
         </div>
       </div>
+
+      {error && <div className="aether-command-error" role="alert"><span>{error}</span><button type="button" onClick={() => void loadAll()}><RefreshCw className="h-3.5 w-3.5" /> RETRY SYNC</button></div>}
+
+      <div className="aether-command-grid">
+        <aside className="aether-command-side aether-command-side-left">
+          <CommandPanel title="HOST TELEMETRY" index="01" badge={telemetry ? "LIVE" : "NO FEED"}>
+            <div className="space-y-4">
+              <MetricBar label="PROCESSOR" percent={cpu} value={cpu === null ? "N/A" : Math.round(cpu) + "%"} detail={telemetry ? telemetry.cpu.core_count + " logical cores" : "Waiting for local companion"} />
+              <MetricBar label="MEMORY MATRIX" percent={memory} value={memory === null ? "N/A" : Math.round(memory) + "%"} detail={telemetry ? telemetry.memory.used_gb.toFixed(1) + " / " + telemetry.memory.total_gb.toFixed(1) + " GB" : "No hardware sample"} />
+              <MetricBar label="PRIMARY STORAGE" percent={disk?.percent ?? null} value={disk ? Math.round(disk.percent) + "%" : "N/A"} detail={disk ? disk.mountpoint + " · " + disk.free_gb.toFixed(1) + " GB free" : "Drive telemetry unavailable"} />
+            </div>
+          </CommandPanel>
+          <CommandPanel title="NETWORK MATRIX" index="02" badge={telemetry ? "PSUTIL" : "OFFLINE"}>
+            <div className="aether-network-pair">
+              <div><ArrowDownRight className="h-4 w-4" /><span>INBOUND</span><strong>{formatRate(telemetry?.network.download_kbps)}</strong></div>
+              <div><ArrowUpRight className="h-4 w-4" /><span>OUTBOUND</span><strong>{formatRate(telemetry?.network.upload_kbps)}</strong></div>
+            </div>
+            <div className="aether-network-note">Interface throughput from the local Windows companion.</div>
+          </CommandPanel>
+          <CommandPanel title="HOST IDENTITY" index="03">
+            <div className="aether-host-data">
+              <div><span>HOST</span><strong>{telemetry?.hostname ?? "NOT CONNECTED"}</strong></div>
+              <div><span>PLATFORM</span><strong>{telemetry?.os ?? "UNKNOWN"}</strong></div>
+              <div><span>UPTIME</span><strong>{formatUptime(telemetry?.uptime_seconds)}</strong></div>
+              <div><span>FLEET TASKS</span><strong>{overview?.fleet.total_tasks ?? "—"}</strong></div>
+            </div>
+          </CommandPanel>
+        </aside>
+
+        <main className="aether-command-main">
+          <div className="aether-reactor-shell">
+            <div className="aether-reactor-topline">
+              <div><span className="aether-reactor-eyebrow">CENTRAL INTELLIGENCE</span><strong>CORE / 01</strong></div>
+              <StatusPill label={coreState} tone={coreState === "WARNING" || coreState === "LOCKED" ? "warn" : "accent"} />
+            </div>
+            <div className="aether-reactor-stage" aria-label="AETHER central cognitive reactor and radial workspaces">
+              <div className="aether-reactor-orbit orbit-outer" /><div className="aether-reactor-orbit orbit-middle" /><div className="aether-reactor-orbit orbit-inner" /><div className="aether-reactor-crosshair" />
+              <div className="aether-reactor-visual"><AetherCoreReactor coreState={coreState} reducedMotion={reducedMotion} performanceMode={performanceMode} /></div>
+              <div className="aether-reactor-core-readout"><span>AE</span><strong>AETHER</strong><small>COGNITIVE CORE</small></div>
+              {orbitalLinks.map((item) => <OrbitAction key={item.id} icon={item.icon} label={item.label} slot={item.slot} onClick={() => onNavigate(item.id)} />)}
+              <div className="aether-reactor-coordinate coordinate-top">N 00° / CORE VECTOR</div><div className="aether-reactor-coordinate coordinate-bottom">LOCAL / ENCRYPTED / OPERATOR CONTROLLED</div>
+            </div>
+            <div className="aether-reactor-stats">
+              <div><span>ACTIVE SPECIALISTS</span><strong>{activeAgents.length || overview?.fleet.specialists_count || 0}<small> / {overview?.fleet.total_agents ?? specialists.length}</small></strong></div>
+              <div><span>RUNNING TASKS</span><strong>{runningCount}</strong></div>
+              <div><span>AWAITING APPROVAL</span><strong className={pendingCount > 0 ? "is-warning" : ""}>{pendingCount}</strong></div>
+            </div>
+          </div>
+
+          <form className="aether-directive-bar" onSubmit={handleQuickCommand}>
+            <div className="aether-directive-symbol"><CircleDot className="h-4 w-4" /></div><label htmlFor="aether-directive-input">DIRECTIVE</label>
+            <input id="aether-directive-input" value={quickPrompt} onChange={(event) => setQuickPrompt(event.target.value)} placeholder="Ask CORE to inspect, research, verify, build, or schedule..." />
+            <button type="submit" disabled={dispatching || !quickPrompt.trim()}><Send className="h-3.5 w-3.5" />{dispatching ? "ROUTING" : "EXECUTE"}</button>
+          </form>
+
+          <CommandPanel title="OPERATOR APPROVAL QUEUE" index="04" badge={pendingCount + " PENDING"} action={<button type="button" className="aether-command-text-action" onClick={() => onNavigate("approvals")}>OPEN QUEUE <ArrowRight className="h-3 w-3" /></button>}>
+            {overview && overview.waiting_on_you.length > 0 ? <div className="space-y-2">{overview.waiting_on_you.slice(0, 3).map((item) => (
+              <ApprovalDecisionCard key={item.id} id={item.id} agentLabel={item.agent_slug.replace("_agent", "").toUpperCase()} title={item.title} timestamp={item.created_at} busy={busyId === item.id}
+                onApprove={(id) => void handleDecision(id, true)} onDeny={(id) => void handleDecision(id, false)} onInspect={() => onNavigate("approvals")} />
+            ))}</div> : <div className="aether-command-clear-state"><CheckCircle2 className="h-4 w-4" /><span>{loading ? "Checking approval queue..." : "Queue clear — no pending mutations require sign-off."}</span></div>}
+          </CommandPanel>
+        </main>
+
+        <aside className="aether-command-side aether-command-side-right">
+          <CommandPanel title="SPECIALIST FLEET" index="05" badge={specialists.length + " NODES"} action={<button type="button" className="aether-command-text-action" onClick={() => onNavigate("agents")}>FLEET <ArrowRight className="h-3 w-3" /></button>}>
+            <div className="aether-fleet-summary"><div><strong>{activeAgents.length}</strong><span>ENABLED</span></div><div><strong>{specialists.length}</strong><span>REGISTERED</span></div></div>
+            <div className="aether-fleet-list">
+              {specialists.slice(0, 5).map((agent) => <div className="aether-fleet-row" key={agent.id}><span className={"aether-fleet-dot " + (agent.is_enabled ? "is-ready" : "is-paused")} /><span>{agent.name.replace(" Agent", "")}</span><small>{agent.is_enabled ? agent.status.toUpperCase() : "DISABLED"}</small></div>)}
+              {specialists.length === 0 && <div className="aether-command-muted">{loading ? "Discovering registered agents..." : "No agent inventory available."}</div>}
+            </div>
+          </CommandPanel>
+
+          <CommandPanel title="MODEL ECONOMICS" index="06" badge={usage ? "MEASURED" : "SYNCING"}>
+            <div className="aether-spend-total"><strong>{"$" + (overview?.spend.today_usd.toFixed(3) ?? "0.000")}</strong><span>SPEND / TODAY</span></div>
+            <OsSparkline values={spendSpark} height={46} filled ariaLabel="Fourteen day AI spend trend" />
+            <div className="aether-spend-foot"><span>MONTH TO DATE</span><strong>{"$" + (usage?.budget.spent_month_usd.toFixed(2) ?? "0.00")}</strong></div>
+            <MetricBar label="BUDGET UTILIZATION" percent={budgetUsedPct} value={usage ? Math.round(budgetUsedPct) + "%" : "N/A"} detail={usage ? "$" + usage.budget.monthly_limit_usd.toFixed(0) + " monthly limit" : "Budget telemetry unavailable"} />
+          </CommandPanel>
+
+          <CommandPanel title="SCHEDULED OPERATIONS" index="07" badge={(overview?.schedule_preview.filter((item) => item.is_enabled).length ?? 0) + " ACTIVE"} action={<button type="button" className="aether-command-text-action" onClick={() => onNavigate("schedules")}>VIEW <ArrowRight className="h-3 w-3" /></button>}>
+            <div className="aether-schedule-list">
+              {(overview?.schedule_preview ?? []).slice(0, 4).map((item) => <div className="aether-schedule-row" key={item.id}><CalendarDays className="h-3.5 w-3.5" /><div><strong>{item.name}</strong><small>{item.trigger_type.replaceAll("_", " ").toUpperCase()}</small></div><span className={item.is_enabled ? "is-enabled" : "is-paused"}>{item.is_enabled ? "ON" : "OFF"}</span></div>)}
+              {(overview?.schedule_preview.length ?? 0) === 0 && <div className="aether-command-muted">{loading ? "Synchronizing schedule..." : "No scheduled automations configured."}</div>}
+            </div>
+          </CommandPanel>
+
+          <CommandPanel title="RECENT ACTIVITY" index="08">
+            <div className="aether-activity-list">
+              {(overview?.recent_activity ?? []).slice(0, 3).map((item) => <div className="aether-activity-row" key={item.id}><span className="aether-activity-mark" /><div><strong>{item.action.replaceAll("_", " ").toUpperCase()}</strong><small>{item.resource} · {item.outcome.toUpperCase()}</small></div></div>)}
+              {(overview?.recent_activity.length ?? 0) === 0 && <div className="aether-command-muted">{loading ? "Loading activity stream..." : "No recent activity recorded."}</div>}
+            </div>
+          </CommandPanel>
+        </aside>
+      </div>
+
+      <footer className="aether-command-footer">
+        <span><Cpu className="h-3 w-3" /> LOCAL-FIRST RUNTIME</span><span><Database className="h-3 w-3" /> ENCRYPTED LOCAL DATA</span>
+        <span><Network className="h-3 w-3" /> {telemetry ? "COMPANION LINK PRESENT" : "COMPANION LINK UNAVAILABLE"}</span><span><ShieldCheck className="h-3 w-3" /> PERMISSION-GATED EXECUTION</span>
+        <button type="button" onClick={() => void loadAll()} disabled={loading}><RefreshCw className={"h-3 w-3 " + (loading ? "animate-spin" : "")} /> SYNC</button>
+      </footer>
     </div>
   );
 }

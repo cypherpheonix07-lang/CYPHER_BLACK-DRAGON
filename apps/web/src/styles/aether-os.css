@@ -1,27 +1,27 @@
 /* AETHER Cognitive OS Design System — Single Semantic & Channel Token Source */
 
 :root {
-  --os-accent-rgb: 34 211 238;
-  --os-accent-sec-rgb: 56 189 248;
+  --os-accent-rgb: 229 161 90;
+  --os-accent-sec-rgb: 190 120 68;
   --os-warn-rgb: 245 158 11;
   --os-crit-rgb: 244 63 94;
   --os-ok-rgb: 35 217 154;
   --os-border-rgb: 56 189 248;
-  --os-bg-canvas: #02060b;
-  --os-bg-surface: #040a12;
-  --os-bg-elevated: #081320;
-  --os-text-primary: #e6f4fa;
-  --os-text-secondary: #96b3c6;
-  --os-text-muted: #738fa1;
+  --os-bg-canvas: #090807;
+  --os-bg-surface: #13100D;
+  --os-bg-elevated: #211810;
+  --os-text-primary: #F1E7D8;
+  --os-text-secondary: #C0AD98;
+  --os-text-muted: #887A6A;
   --os-on-accent: #02060b;
-  --os-grid-line: rgba(56, 189, 248, 0.055);
+  --os-grid-line: rgba(190, 135, 88, 0.055);
   --os-panel-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
 .aether-os-root {
   background-color: var(--os-bg-canvas);
   color: var(--os-text-primary);
-  font-family: "Inter", "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
 }
 
 .aether-os-grid-bg {

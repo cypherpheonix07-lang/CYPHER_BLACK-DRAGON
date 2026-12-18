@@ -24,7 +24,7 @@ export function AdaptiveCanvas({
   fov = 45,
   qualityOverride = "AUTO",
   performanceMode = false,
-  accentColor = "#00E5FF",
+  accentColor = "#E5A15A",
   fallbackContent,
   children,
 }: AdaptiveCanvasProps) {
@@ -76,7 +76,7 @@ export function AdaptiveCanvas({
           {children}
         </Canvas>
       </ModelLoadingBoundary>
-      <span className="font-mono-tech pointer-events-none absolute right-2 bottom-1.5 rounded bg-[#04070D]/80 px-1.5 py-0.5 text-[9px] text-[#8DA6B8]">
+      <span className="font-mono-tech pointer-events-none absolute right-2 bottom-1.5 rounded bg-[#090807]/80 px-1.5 py-0.5 text-[9px] text-[#B4A18D]">
         3D · {tier}
       </span>
     </div>

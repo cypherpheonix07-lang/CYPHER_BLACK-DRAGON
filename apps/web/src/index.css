@@ -3,9 +3,9 @@
 
 @layer base {
   :root {
-    --r: 34;
-    --g: 211;
-    --b: 238;
+    --r: 229;
+    --g: 161;
+    --b: 90;
     --accent: rgb(var(--os-accent-rgb));
     --accent-dim: rgb(var(--os-accent-rgb) / 0.16);
     --accent-glow: rgb(var(--os-accent-rgb) / 0.45);
@@ -37,7 +37,7 @@
     margin: 0;
     background: var(--os-bg-canvas);
     color: var(--os-text-primary);
-    font-family: "Inter", "Space Grotesk", system-ui, -apple-system, sans-serif;
+    font-family: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
 }
