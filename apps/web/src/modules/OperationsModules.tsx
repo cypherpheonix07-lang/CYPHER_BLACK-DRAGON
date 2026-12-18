@@ -623,13 +623,7 @@ export function SettingsAdminView({
     setPairInfo(res);
   };
 
-  const paletteIds: AetherPaletteId[] = [
-    "cyan",
-    "blue",
-    "ember",
-    "ice",
-    "light",
-  ];
+  const paletteIds: AetherPaletteId[] = ["ember", "titanium", "obsidian", "light"];
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-3 pb-24 lg:grid-cols-2">

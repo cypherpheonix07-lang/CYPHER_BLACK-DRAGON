@@ -147,6 +147,8 @@ export default function CognitiveOsWorkspace({
             user={user}
             telemetry={telemetry}
             coreState={coreState}
+            reducedMotion={reducedMotion}
+            performanceMode={performanceMode}
             onNavigate={navigateTo}
             onLockedError={handleLockedError}
           />

@@ -70,8 +70,9 @@ export function CommandPaletteOs({
   const items = useMemo<CommandEntry[]>(() => {
     const actions: CommandEntry[] = [
       { id: "act-light", label: "Theme: Toggle Light / Dark Mode", group: "Quick Actions", action: toggleLightMode },
-      { id: "act-cyan", label: "Theme: Switch Palette to CYAN", group: "Quick Actions", action: () => setPalette("cyan") },
       { id: "act-ember", label: "Theme: Switch Palette to EMBER", group: "Quick Actions", action: () => setPalette("ember") },
+      { id: "act-titanium", label: "Theme: Switch Palette to TITANIUM", group: "Quick Actions", action: () => setPalette("titanium") },
+      { id: "act-obsidian", label: "Theme: Switch Palette to OBSIDIAN", group: "Quick Actions", action: () => setPalette("obsidian") },
       { id: "act-lock", label: "Security: Lock Sentinel Session Now", group: "Quick Actions", action: onLockNow },
     ];
     const all = [...WORKSPACE_ENTRIES, ...actions];

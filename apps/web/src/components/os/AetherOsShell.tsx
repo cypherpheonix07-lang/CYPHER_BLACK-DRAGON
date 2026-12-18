@@ -86,7 +86,7 @@ export function AetherOsShell({
     .toUpperCase();
 
   const isPrimary = PRIMARY_TABS.some((t) => t.id === activeModule);
-  const darkPalettes: AetherPaletteId[] = ["cyan", "blue", "ember", "ice"];
+  const darkPalettes: AetherPaletteId[] = ["ember", "titanium", "obsidian"];
 
   return (
     <div className="aether-os-root aether-os-grid-bg relative flex min-h-screen w-full flex-col overflow-x-hidden">

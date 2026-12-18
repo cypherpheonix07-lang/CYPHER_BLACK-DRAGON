@@ -224,7 +224,7 @@ test.describe("AETHER Cognitive OS E2E", () => {
 
     await toggle.click();
     const darkTheme = await page.evaluate(() => document.documentElement.dataset.aetherTheme);
-    expect(darkTheme).toBe("cyan");
+    expect(darkTheme).toBe("ember");
   });
 
   test("navigates primary 6 hubs, Command Palette, Dark/Light theme, and Agents chat handoff", async ({ page }) => {

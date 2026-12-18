@@ -10,10 +10,10 @@ import { useAetherThemeStore } from "../stores/aetherThemeStore";
 describe("AETHER Cognitive OS Redesign", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    useAetherThemeStore.getState().setPalette("cyan");
+    useAetherThemeStore.getState().setPalette("ember");
   });
 
-  it("switches across CYAN, BLUE, EMBER, ICE and LIGHT palettes live without page reload", () => {
+  it("switches across EMBER, TITANIUM, OBSIDIAN and LIGHT palettes live without page reload", () => {
     render(
       <AetherOsShell
         user={{ id: "1", email: "op@aether.local", username: "op", role: "admin", display_name: "Operator", callsign: "OP-1" }}
@@ -36,13 +36,13 @@ describe("AETHER Cognitive OS Redesign", () => {
       fireEvent.click(screen.getByRole("button", { name: /EMBER/i }));
     });
     expect(document.documentElement.dataset.aetherTheme).toBe("ember");
-    expect(document.documentElement.style.getPropertyValue("--os-accent-rgb").trim()).toBe("249 115 22");
+    expect(document.documentElement.style.getPropertyValue("--os-accent-rgb").trim()).toBe("229 161 90");
 
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: /Toggle Light surface theme/i }));
     });
     expect(document.documentElement.dataset.aetherTheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#f1f5f9");
+    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#F0EBE3");
   });
 
   it("filters workspaces in Global Command Palette and triggers navigation", () => {
