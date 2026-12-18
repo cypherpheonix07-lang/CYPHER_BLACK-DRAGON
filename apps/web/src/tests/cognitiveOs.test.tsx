@@ -42,7 +42,7 @@ describe("AETHER Cognitive OS Redesign", () => {
       fireEvent.click(screen.getByRole("button", { name: /Toggle Light surface theme/i }));
     });
     expect(document.documentElement.dataset.aetherTheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#f1f5f9");
+    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#F0EBE3");
   });
 
   it("filters workspaces in Global Command Palette and triggers navigation", () => {
