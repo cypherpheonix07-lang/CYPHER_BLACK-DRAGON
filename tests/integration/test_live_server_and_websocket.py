@@ -13,6 +13,7 @@ import pytest
 import uvicorn
 import websockets
 
+import services.aether_core.app as aether_app_module
 from services.aether_core.app import create_app
 from services.aether_core.config import Settings
 from services.aether_core.db.base import close_db, get_session_factory, init_db
@@ -40,7 +41,10 @@ def _hand(open_all: bool) -> list[list[float]]:
 
 
 @pytest.mark.asyncio
-async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> None:
+async def test_live_uvicorn_spa_websocket_and_gesture_studio(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     db_file = tmp_path / "live_test.db"
     cfg = Settings(
         AETHER_ENV="test",
@@ -54,6 +58,18 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
     factory = get_session_factory()
     async with factory() as db:
         await seed_defaults(db, cfg)
+
+    # The backend CI job runs independently from the frontend build job, so
+    # create a deterministic SPA fixture instead of relying on a shared dist folder.
+    web_dist = tmp_path / "apps" / "web" / "dist"
+    assets_dir = web_dist / "assets"
+    assets_dir.mkdir(parents=True)
+    (web_dist / "index.html").write_text(
+        "<!doctype html><html><body>AETHER test shell</body></html>",
+        encoding="utf-8",
+    )
+    (assets_dir / "app.test.js").write_text("window.__AETHER_TEST__ = true;", encoding="utf-8")
+    monkeypatch.setattr(aether_app_module, "BASE_DIR", tmp_path)
 
     app = create_app(cfg)
     port = _free_port()
@@ -80,6 +96,14 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(tmp_path: Path) -> 
             root_html = await hc.get(f"{base_url}/")
             assert root_html.status_code == 200
             assert "AETHER" in root_html.text
+
+            asset = await hc.get(f"{base_url}/assets/app.test.js")
+            assert asset.status_code == 200
+            assert "AETHER_TEST" in asset.text
+
+            deep_link = await hc.get(f"{base_url}/aether/overview")
+            assert deep_link.status_code == 200
+            assert "AETHER" in deep_link.text
 
             # Register & connect authenticated WebSocket stream
             reg = await hc.post(

@@ -33,7 +33,7 @@ function NeuralMesh({ providers }: { providers: NeuralNodeInfo[] }) {
     <group ref={groupRef}>
       <mesh>
         <icosahedronGeometry args={[0.42, 1]} />
-        <meshStandardMaterial color="#00E5FF" wireframe emissive="#00E5FF" emissiveIntensity={0.5} />
+        <meshStandardMaterial color="#D99A57" wireframe emissive="#00E5FF" emissiveIntensity={0.5} />
       </mesh>
       {nodes.map((node, idx) => {
         const angle = (idx / nodes.length) * Math.PI * 2;
@@ -42,7 +42,7 @@ function NeuralMesh({ providers }: { providers: NeuralNodeInfo[] }) {
         const y = Math.sin(angle * 2) * 0.35;
         const z = Math.sin(angle) * r;
         const ready = node.health_status === "ready" || node.health_status === "configured";
-        const color = node.is_active ? "#22C55E" : ready ? "#00E5FF" : "#5E7385";
+        const color = node.is_active ? "#96B882" : ready ? "#00E5FF" : "#71675B";
         return (
           <group key={node.slug}>
             <mesh position={[x, y, z]}>

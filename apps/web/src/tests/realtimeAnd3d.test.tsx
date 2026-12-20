@@ -342,12 +342,12 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     );
 
     await waitFor(() => expect(screen.getByText(/CIPHER/)).toBeTruthy());
-    expect(screen.getByText("WAITING ON YOU")).toBeTruthy();
-    expect(screen.getByText("MODEL & QUOTA LIMITS")).toBeTruthy();
-    expect(screen.getByText("SPEND TODAY")).toBeTruthy();
+    expect(screen.getByText("OPERATOR APPROVAL QUEUE")).toBeTruthy();
+    expect(screen.getByText("MODEL ECONOMICS")).toBeTruthy();
+    expect(screen.getByText("SPEND / TODAY")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByLabelText(/Cognitive fleet dial/i));
+      fireEvent.click(screen.getByRole("button", { name: /AGENT FLEET/i }));
     });
     expect(onNavigate).toHaveBeenCalledWith("agents");
   });
@@ -394,15 +394,15 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     expect(useHudStore.getState().pointerParallax.x).toBeGreaterThan(0);
   });
 
-  it("applies all 5 Cognitive OS theme palettes and injects --os-on-accent contrast token", () => {
+  it("applies warm dark palettes and light surface contrast token and injects --os-on-accent contrast token", () => {
     const store = useAetherThemeStore.getState();
     store.setPalette("light");
     expect(document.documentElement.dataset.aetherTheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#ffffff");
+    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#FFFFFF");
 
     store.toggleLightMode();
-    expect(useAetherThemeStore.getState().palette).toBe("cyan");
-    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#02060b");
+    expect(useAetherThemeStore.getState().palette).toBe("ember");
+    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#17100A");
   });
 
   it("queries 127.0.0.1:8000 integration client and maps classifications cleanly", async () => {

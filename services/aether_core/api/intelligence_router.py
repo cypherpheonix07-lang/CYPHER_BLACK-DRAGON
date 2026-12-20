@@ -97,6 +97,7 @@ class BudgetUpdateRequest(BaseModel):
 
 class TaskDispatchRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=8000)
+    conversation_id: Optional[str] = None
     agent_slug: Optional[str] = None
     model_identifier: Optional[str] = "auto"
 
@@ -425,11 +426,13 @@ async def get_cognitive_os_overview(
     convs = (await db.execute(select(Conversation.id).where(Conversation.user_id == ctx.user.id))).scalars().all()
     msgs: List[Message] = []
     if convs:
-        msgs = (
-            await db.execute(
-                select(Message).where(Message.conversation_id.in_(convs), Message.role == "assistant")
-            )
-        ).scalars().all()
+        msgs = list(
+            (
+                await db.execute(
+                    select(Message).where(Message.conversation_id.in_(convs), Message.role == "assistant")
+                )
+            ).scalars().all()
+        )
     autos = (
         await db.execute(select(Automation).where(Automation.user_id == ctx.user.id).order_by(Automation.created_at.desc()))
     ).scalars().all()
@@ -527,21 +530,23 @@ async def list_agent_executions(
         stmt = select(AgentExecution).where(AgentExecution.task_id.in_(task_ids))
         if agent_slug:
             stmt = stmt.where(AgentExecution.agent_slug == agent_slug)
-        execs = (await db.execute(stmt.order_by(AgentExecution.created_at.desc()).limit(limit))).scalars().all()
+        execs = list((await db.execute(stmt.order_by(AgentExecution.created_at.desc()).limit(limit))).scalars().all())
 
     auto_ids = (
         await db.execute(select(Automation.id).where(Automation.user_id == ctx.user.id))
     ).scalars().all()
     auto_execs: List[AutomationExecution] = []
     if auto_ids:
-        auto_execs = (
-            await db.execute(
-                select(AutomationExecution)
-                .where(AutomationExecution.automation_id.in_(auto_ids))
-                .order_by(AutomationExecution.started_at.desc())
-                .limit(20)
-            )
-        ).scalars().all()
+        auto_execs = list(
+            (
+                await db.execute(
+                    select(AutomationExecution)
+                    .where(AutomationExecution.automation_id.in_(auto_ids))
+                    .order_by(AutomationExecution.started_at.desc())
+                    .limit(20)
+                )
+            ).scalars().all()
+        )
 
     return {
         "executions": [
@@ -678,9 +683,13 @@ async def get_usage_and_cost_summary(
     convs = (await db.execute(select(Conversation.id).where(Conversation.user_id == ctx.user.id))).scalars().all()
     msgs: List[Message] = []
     if convs:
-        msgs = (
-            await db.execute(select(Message).where(Message.conversation_id.in_(convs), Message.role == "assistant"))
-        ).scalars().all()
+        msgs = list(
+            (
+                await db.execute(
+                    select(Message).where(Message.conversation_id.in_(convs), Message.role == "assistant")
+                )
+            ).scalars().all()
+        )
 
     today_usd = round(sum(m.estimated_cost_usd for m in msgs if m.created_at >= day_start), 4)
     last_7d_usd = round(sum(m.estimated_cost_usd for m in msgs if m.created_at >= week_start), 4)
@@ -777,6 +786,7 @@ async def dispatch_task_command(
         db,
         user_id=ctx.user.id,
         prompt=body.prompt,
+        conversation_id=body.conversation_id,
         agent_slug=body.agent_slug,
         model_identifier=body.model_identifier,
         settings=settings,

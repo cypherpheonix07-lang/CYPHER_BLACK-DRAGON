@@ -139,7 +139,17 @@ class TokenService:
 
     def verify_companion_token(self, token: str) -> Optional[Dict[str, str]]:
         try:
-            decoded = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+            if not token:
+                return None
+
+            # Reject ignored suffixes, invalid alphabet characters, and non-canonical
+            # encodings before parsing the signed payload.
+            token_bytes = token.encode("ascii")
+            payload = base64.b64decode(token_bytes, altchars=b"-_", validate=True)
+            if base64.urlsafe_b64encode(payload).decode("ascii") != token:
+                return None
+
+            decoded = payload.decode("utf-8")
             user_id, device_id, exp_s, sig = decoded.split(":", 3)
             exp = int(exp_s)
             if exp < int(datetime.now(timezone.utc).timestamp()):
@@ -149,6 +159,8 @@ class TokenService:
             if not hmac.compare_digest(sig, expected):
                 return None
             return {"user_id": user_id, "device_id": device_id}
+        except (UnicodeError, ValueError, TypeError):
+            return None
         except Exception:
             return None
 

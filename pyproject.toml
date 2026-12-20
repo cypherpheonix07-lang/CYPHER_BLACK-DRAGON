@@ -88,6 +88,14 @@ module = [
     "cv2.*",
     "mediapipe.*",
     "paho.*",
+    "piper.*",
     "win32api.*",
 ]
 ignore_missing_imports = true
+
+# Keep Python packaging explicit in this monorepo. The web app under apps/ is
+# managed by npm and must not be discovered as a Python namespace package.
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["backend*", "evals*", "services*", "infrastructure*"]
+namespaces = true
