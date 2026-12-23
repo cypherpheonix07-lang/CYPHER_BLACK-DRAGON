@@ -1,44 +1,62 @@
-/* AETHER Cognitive OS Design System — Single Semantic & Channel Token Source */
+/* AETHER Cognitive OS Design System — Obsidian / Midnight Navy / Electric Cyan */
 
 :root {
-  --os-accent-rgb: 229 161 90;
-  --os-accent-sec-rgb: 190 120 68;
-  --os-warn-rgb: 245 158 11;
-  --os-crit-rgb: 244 63 94;
-  --os-ok-rgb: 35 217 154;
-  --os-border-rgb: 169 119 78;
-  --os-bg-canvas: #090807;
-  --os-bg-surface: #13100D;
-  --os-bg-elevated: #211810;
-  --os-text-primary: #F1E7D8;
-  --os-text-secondary: #C0AD98;
-  --os-text-muted: #887A6A;
-  --os-on-accent: #02060b;
-  --os-grid-line: rgba(190, 135, 88, 0.055);
-  --os-panel-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --os-accent-rgb: 0 229 255;
+  --os-accent-sec-rgb: 142 164 184;
+  --os-warn-rgb: 245 166 35;
+  --os-crit-rgb: 244 91 105;
+  --os-ok-rgb: 46 230 166;
+  --os-border-rgb: 92 146 172;
+  --os-bg-canvas: #03060A;
+  --os-bg-surface: #080E16;
+  --os-bg-elevated: #0D1622;
+  --os-text-primary: #EAF2F8;
+  --os-text-secondary: #9CB2C5;
+  --os-text-muted: #60778C;
+  --os-on-accent: #03060A;
+  --os-grid-line: rgba(0, 229, 255, 0.048);
+  --os-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.62);
 }
 
 .aether-os-root {
   background-color: var(--os-bg-canvas);
   color: var(--os-text-primary);
-  font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: "IBM Plex Sans", "Space Grotesk", system-ui, -apple-system, sans-serif;
+}
+
+.aether-display {
+  font-family: "Space Grotesk", system-ui, sans-serif;
 }
 
 .aether-os-grid-bg {
   background-color: var(--os-bg-canvas);
   background-image:
-    radial-gradient(ellipse at 50% 35%, rgb(var(--os-accent-rgb) / 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 68% 54% at 50% 42%, rgb(var(--os-accent-rgb) / 0.075) 0%, transparent 66%),
     linear-gradient(to right, var(--os-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--os-grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    linear-gradient(to bottom, var(--os-grid-line) 1px, transparent 1px),
+    linear-gradient(to right, rgb(var(--os-accent-rgb) / 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--os-accent-rgb) / 0.018) 1px, transparent 1px);
+  background-size: 100% 100%, 64px 64px, 64px 64px, 16px 16px, 16px 16px;
 }
 
 .aether-os-panel {
   position: relative;
-  background-color: var(--os-bg-surface);
-  border: 1px solid rgb(var(--os-border-rgb) / 0.22);
+  background-color: rgb(var(--os-border-rgb) / 0.02);
+  background-image: linear-gradient(180deg, var(--os-bg-surface), color-mix(in srgb, var(--os-bg-canvas) 94%, var(--os-bg-surface)));
+  border: 1px solid rgb(var(--os-border-rgb) / 0.24);
   box-shadow: var(--os-panel-shadow);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.aether-os-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 1px;
+  background: rgb(var(--os-accent-rgb) / 0.72);
+  pointer-events: none;
 }
 
 .aether-os-panel::after {
@@ -48,7 +66,7 @@
   right: 0;
   width: 12px;
   height: 12px;
-  background: linear-gradient(135deg, transparent 48%, rgb(var(--os-accent-rgb) / 0.42) 50%, transparent 56%);
+  background: linear-gradient(135deg, transparent 48%, rgb(var(--os-accent-rgb) / 0.45) 50%, transparent 56%);
   pointer-events: none;
 }
 
@@ -60,7 +78,7 @@
 .aether-os-focus:focus-visible {
   outline: 2px solid rgb(var(--os-accent-rgb));
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgb(var(--os-accent-rgb) / 0.22);
+  box-shadow: 0 0 0 4px rgb(var(--os-accent-rgb) / 0.2);
 }
 
 .aether-mono {
@@ -69,7 +87,7 @@
 }
 
 .aether-os-inset {
-  background-color: var(--os-bg-canvas);
+  background-color: color-mix(in srgb, var(--os-bg-canvas) 82%, var(--os-bg-surface));
   border: 1px solid rgb(var(--os-border-rgb) / 0.22);
   color: var(--os-text-primary);
 }
@@ -96,18 +114,18 @@
 }
 
 .aether-os-btn-primary {
-  background-color: rgb(var(--os-accent-rgb) / 0.16);
-  border: 1px solid rgb(var(--os-accent-rgb) / 0.58);
+  background-color: rgb(var(--os-accent-rgb) / 0.14);
+  border: 1px solid rgb(var(--os-accent-rgb) / 0.56);
   color: rgb(var(--os-accent-rgb));
 }
 
 .aether-os-btn-primary:hover:not(:disabled) {
-  background-color: rgb(var(--os-accent-rgb) / 0.26);
+  background-color: rgb(var(--os-accent-rgb) / 0.24);
 }
 
 .aether-os-btn-solid {
   background-color: rgb(var(--os-accent-rgb));
-  color: var(--os-on-accent, #02060b);
+  color: var(--os-on-accent, #03060A);
 }
 
 .aether-os-btn-ghost {
@@ -158,27 +176,26 @@
 }
 
 .aether-os-alert-info {
-  background-color: rgb(var(--os-accent-rgb) / 0.1);
-  border: 1px solid rgb(var(--os-accent-rgb) / 0.4);
+  background-color: rgb(var(--os-accent-rgb) / 0.08);
+  border: 1px solid rgb(var(--os-accent-rgb) / 0.36);
   color: var(--os-text-primary);
 }
 
 @keyframes aetherCoreSpinSlow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes aetherCoreSpinRev {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes aetherScanline {
+  0% { transform: translateY(-100%); opacity: 0; }
+  12% { opacity: 0.45; }
+  88% { opacity: 0.45; }
+  100% { transform: translateY(100vh); opacity: 0; }
 }
 
 .aether-spin-slow {
@@ -189,9 +206,14 @@
   animation: aetherCoreSpinRev 24s linear infinite;
 }
 
+.aether-scan-sweep {
+  animation: aetherScanline 4.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aether-spin-slow,
-  .aether-spin-rev {
+  .aether-spin-rev,
+  .aether-scan-sweep {
     animation: none !important;
   }
   .aether-no-motion-transition * {

@@ -33,16 +33,16 @@ describe("AETHER Cognitive OS Redesign", () => {
     );
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /EMBER/i }));
+      fireEvent.click(screen.getByRole("button", { name: /CYAN/i }));
     });
-    expect(document.documentElement.dataset.aetherTheme).toBe("ember");
-    expect(document.documentElement.style.getPropertyValue("--os-accent-rgb").trim()).toBe("229 161 90");
+    expect(document.documentElement.dataset.aetherTheme).toBe("cyan");
+    expect(document.documentElement.style.getPropertyValue("--os-accent-rgb").trim()).toBe("0 229 255");
 
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: /Toggle Light surface theme/i }));
     });
     expect(document.documentElement.dataset.aetherTheme).toBe("light");
-    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#F0EBE3");
+    expect(document.documentElement.style.getPropertyValue("--os-bg-canvas").trim()).toBe("#EFF3F6");
   });
 
   it("filters workspaces in Global Command Palette and triggers navigation", () => {

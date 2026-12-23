@@ -394,15 +394,16 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     expect(useHudStore.getState().pointerParallax.x).toBeGreaterThan(0);
   });
 
-  it("applies warm dark palettes and light surface contrast token and injects --os-on-accent contrast token", () => {
+  it("applies obsidian-cyan dark palette and light surface contrast token and injects --os-on-accent contrast token", () => {
     const store = useAetherThemeStore.getState();
+    store.setPalette("cyan");
     store.setPalette("light");
     expect(document.documentElement.dataset.aetherTheme).toBe("light");
     expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#FFFFFF");
 
     store.toggleLightMode();
-    expect(useAetherThemeStore.getState().palette).toBe("ember");
-    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#17100A");
+    expect(useAetherThemeStore.getState().palette).toBe("cyan");
+    expect(document.documentElement.style.getPropertyValue("--os-on-accent")).toBe("#03060A");
   });
 
   it("queries 127.0.0.1:8000 integration client and maps classifications cleanly", async () => {

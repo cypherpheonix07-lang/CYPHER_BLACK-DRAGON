@@ -2,6 +2,9 @@ import { lazy } from "react";
 
 export * from "./gpuDetect";
 export * from "./shaders/aetherShaders";
+export * from "./core/coreStates";
+export * from "./core/CoreStateController";
+export { AetherScene } from "./core/AetherScene";
 export { AdaptiveCanvas } from "./components/AdaptiveCanvas";
 export { AudioWaveform3D } from "./components/AudioWaveform3D";
 export { DeviceVisualization, type SpatialDeviceNode } from "./components/DeviceVisualization";
@@ -15,6 +18,9 @@ export { SceneTransition } from "./components/SceneTransition";
 export { SecurityVisualization } from "./components/SecurityVisualization";
 export { SystemTelemetryScene } from "./components/SystemTelemetryScene";
 
+export const LazyAetherScene = lazy(() =>
+  import("./core/AetherScene").then((m) => ({ default: m.AetherScene }))
+);
 export const LazyAudioWaveform3D = lazy(() =>
   import("./components/AudioWaveform3D").then((m) => ({ default: m.AudioWaveform3D }))
 );

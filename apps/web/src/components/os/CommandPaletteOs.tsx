@@ -49,11 +49,13 @@ export function CommandPaletteOs({
   onClose,
   onNavigate,
   onLockNow,
+  onReplayWelcome,
 }: {
   open: boolean;
   onClose: () => void;
   onNavigate: (mod: ModuleId) => void;
   onLockNow: () => void;
+  onReplayWelcome?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const { setPalette, toggleLightMode } = useAetherThemeStore();
@@ -69,7 +71,11 @@ export function CommandPaletteOs({
 
   const items = useMemo<CommandEntry[]>(() => {
     const actions: CommandEntry[] = [
+      ...(onReplayWelcome
+        ? [{ id: "act-replay", label: "System: Replay Welcome-Home Sequence", group: "Quick Actions", action: onReplayWelcome }]
+        : []),
       { id: "act-light", label: "Theme: Toggle Light / Dark Mode", group: "Quick Actions", action: toggleLightMode },
+      { id: "act-cyan", label: "Theme: Switch Palette to CYAN OPS", group: "Quick Actions", action: () => setPalette("cyan") },
       { id: "act-ember", label: "Theme: Switch Palette to EMBER", group: "Quick Actions", action: () => setPalette("ember") },
       { id: "act-titanium", label: "Theme: Switch Palette to TITANIUM", group: "Quick Actions", action: () => setPalette("titanium") },
       { id: "act-obsidian", label: "Theme: Switch Palette to OBSIDIAN", group: "Quick Actions", action: () => setPalette("obsidian") },
@@ -79,7 +85,7 @@ export function CommandPaletteOs({
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter((i) => i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q));
-  }, [query, setPalette, toggleLightMode, onLockNow]);
+  }, [query, setPalette, toggleLightMode, onLockNow, onReplayWelcome]);
 
   if (!open) return null;
 

@@ -7,9 +7,13 @@ import {
   Command,
   LayoutDashboard,
   Lock,
+  LogIn,
   LogOut,
   Menu,
+  Mic,
   Moon,
+  RotateCcw,
+  Settings,
   ShieldCheck,
   Sun,
   X,
@@ -21,7 +25,7 @@ import {
   type AetherPaletteId,
 } from "../../stores/aetherThemeStore";
 import type { WsConnectionStatus } from "../../services/realtime/connectionManager";
-import type { ModuleId, SentinelState, UserProfileInfo } from "../../types/aether";
+import type { ModuleId, ProviderHealthSnapshot, SentinelState, UserProfileInfo } from "../../types/aether";
 
 export type OsPrimaryTab =
   | "command-centre"
@@ -42,27 +46,35 @@ const PRIMARY_TABS: Array<{ id: OsPrimaryTab; label: string; icon: typeof Layout
 
 export function AetherOsShell({
   user,
+  isAuthenticated = true,
   activeModule,
   wsStatus,
   pendingApprovalsCount,
   specialistsCount,
   activeSessionsCount,
   sentinel,
+  providerHealth = [],
   onNavigate,
   onOpenPalette,
+  onReplayWelcome,
+  onRequestAuth,
   onLockNow,
   onLogout,
   children,
 }: {
   user: UserProfileInfo;
+  isAuthenticated?: boolean;
   activeModule: ModuleId | string;
   wsStatus: WsConnectionStatus;
   pendingApprovalsCount: number;
   specialistsCount: number;
   activeSessionsCount: number;
   sentinel: SentinelState | null;
+  providerHealth?: ProviderHealthSnapshot[];
   onNavigate: (mod: ModuleId) => void;
   onOpenPalette: () => void;
+  onReplayWelcome?: () => void;
+  onRequestAuth?: () => void;
   onLockNow: () => void;
   onLogout: () => void;
   children: React.ReactNode;
@@ -86,56 +98,66 @@ export function AetherOsShell({
     .toUpperCase();
 
   const isPrimary = PRIMARY_TABS.some((t) => t.id === activeModule);
-  const darkPalettes: AetherPaletteId[] = ["ember", "titanium", "obsidian"];
+  const darkPalettes: AetherPaletteId[] = ["cyan", "titanium", "obsidian", "ember"];
+  const connectedProvider = providerHealth.find((p) => p.state === "connected");
+  const voiceSupported =
+    typeof window !== "undefined" &&
+    ("speechSynthesis" in window || "SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
   return (
     <div className="aether-os-root aether-os-grid-bg relative flex min-h-screen w-full flex-col overflow-x-hidden">
       {/* Screen Corner L-Brackets */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-2 z-30">
         <span
-          className="absolute top-0 left-0 h-4 w-4 border-t-2 border-l-2"
+          className="absolute top-0 left-0 h-4 w-4 border-t border-l"
           style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.55)" }}
         />
         <span
-          className="absolute top-0 right-0 h-4 w-4 border-t-2 border-r-2"
+          className="absolute top-0 right-0 h-4 w-4 border-t border-r"
           style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.55)" }}
         />
         <span
-          className="absolute bottom-0 left-0 h-4 w-4 border-b-2 border-l-2"
+          className="absolute bottom-0 left-0 h-4 w-4 border-b border-l"
           style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.55)" }}
         />
         <span
-          className="absolute right-0 bottom-0 h-4 w-4 border-r-2 border-b-2"
+          className="absolute right-0 bottom-0 h-4 w-4 border-r border-b"
           style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.55)" }}
         />
       </div>
 
-      {/* Persistent Executive Top Header (Screenshots 01-06) */}
+      {/* Persistent Top System Bar */}
       <header
         className="sticky top-0 z-30 backdrop-blur-md"
         style={{
-          backgroundColor: "rgb(var(--os-accent-rgb) / 0.02)",
-          borderBottom: "1px solid rgb(var(--os-border-rgb) / 0.2)",
+          backgroundColor: "color-mix(in srgb, var(--os-bg-canvas) 86%, transparent)",
+          borderBottom: "1px solid rgb(var(--os-border-rgb) / 0.22)",
         }}
       >
-        <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-3 px-4 py-2">
-          {/* Left Identity */}
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex max-w-[1860px] items-center justify-between gap-2.5 px-4 py-2">
+          {/* Left Identity + Primary Nav */}
+          <div className="flex min-w-0 items-center gap-4">
             <button
               type="button"
               onClick={() => onNavigate("command-centre")}
-              className="aether-os-focus text-left"
+              className="aether-os-focus shrink-0 text-left"
             >
-              <div className="aether-mono text-xs font-bold tracking-[0.22em]" style={{ color: "var(--os-text-primary)" }}>
-                AETHER OS
+              <div className="aether-display flex items-center gap-2 text-xs font-bold tracking-[0.22em]" style={{ color: "var(--os-text-primary)" }}>
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor: wsStatus === "connected" ? "rgb(var(--os-ok-rgb))" : "rgb(var(--os-accent-rgb))",
+                    boxShadow: "0 0 8px rgb(var(--os-accent-rgb) / 0.6)",
+                  }}
+                />
+                <span>AETHER OS</span>
               </div>
-              <div className="aether-mono text-[10px]" style={{ color: "var(--os-text-muted)" }}>
-                {specialistsCount} specialists · {wsStatus}
+              <div className="aether-mono text-[9px] tracking-[0.12em]" style={{ color: "var(--os-text-muted)" }}>
+                COGNITIVE OS · {specialistsCount} specialists · {wsStatus}
               </div>
             </button>
 
-            {/* Primary 6 Screenshot Tabs */}
-            <nav aria-label="Primary Cognitive OS Navigation" className="hidden items-center gap-1 lg:flex">
+            <nav aria-label="Primary Cognitive OS Navigation" className="hidden items-center gap-0.5 lg:flex">
               {PRIMARY_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeModule === tab.id;
@@ -145,18 +167,18 @@ export function AetherOsShell({
                     type="button"
                     onClick={() => onNavigate(tab.id as ModuleId)}
                     aria-current={active ? "page" : undefined}
-                    className="aether-mono aether-os-focus relative inline-flex items-center gap-1.5 px-3 py-2 text-[11px] tracking-[0.14em] transition"
+                    className="aether-mono aether-os-focus relative inline-flex items-center gap-1.5 px-2.5 py-2 text-[10px] tracking-[0.14em] transition"
                     style={{
                       color: active ? "rgb(var(--os-accent-rgb))" : "var(--os-text-secondary)",
-                      backgroundColor: active ? "rgb(var(--os-accent-rgb) / 0.09)" : "transparent",
+                      backgroundColor: active ? "rgb(var(--os-accent-rgb) / 0.1)" : "transparent",
                       borderBottom: active ? "2px solid rgb(var(--os-accent-rgb))" : "2px solid transparent",
                     }}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{tab.label}</span>
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{tab.label}</span>
                     {tab.id === "approvals" && pendingApprovalsCount > 0 && (
                       <span
-                        className="ml-0.5 px-1 text-[9.5px] font-bold"
+                        className="ml-0.5 px-1 text-[9px] font-bold"
                         style={{ color: "rgb(var(--os-warn-rgb))" }}
                       >
                         {pendingApprovalsCount}
@@ -168,25 +190,64 @@ export function AetherOsShell({
             </nav>
           </div>
 
-          {/* Right Controls: Palette + Clock + Command Palette + Security */}
-          <div className="flex items-center gap-2.5">
+          {/* Right System Instrumentation & Controls */}
+          <div className="flex shrink-0 items-center gap-2">
             {!isPrimary && (
               <span
-                className="aether-mono hidden border px-2 py-0.5 text-[10px] uppercase sm:inline-flex"
+                className="aether-mono hidden border px-2 py-0.5 text-[9px] uppercase 2xl:inline-flex"
                 style={{
                   borderColor: "rgb(var(--os-accent-rgb) / 0.35)",
                   color: "rgb(var(--os-accent-rgb))",
                 }}
               >
-                WORKSPACE: {activeModule}
+                {activeModule}
               </span>
+            )}
+
+            {/* Execution Mode + Model + Voice micro-pills */}
+            <div className="aether-mono hidden items-center gap-1.5 2xl:flex">
+              <span
+                className="border px-1.5 py-1 text-[9px] tracking-[0.1em]"
+                style={{
+                  borderColor: "rgb(var(--os-border-rgb) / 0.22)",
+                  color: connectedProvider ? "rgb(var(--os-ok-rgb))" : "var(--os-text-muted)",
+                }}
+              >
+                {connectedProvider ? connectedProvider.slug.toUpperCase() : "LOCAL"}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 border px-1.5 py-1 text-[9px] tracking-[0.1em]"
+                style={{
+                  borderColor: "rgb(var(--os-border-rgb) / 0.22)",
+                  color: voiceSupported ? "rgb(var(--os-accent-rgb))" : "var(--os-text-muted)",
+                }}
+              >
+                <Mic className="h-2.5 w-2.5" />
+                {voiceSupported ? "VOICE" : "NO MIC"}
+              </span>
+            </div>
+
+            {onReplayWelcome && (
+              <button
+                type="button"
+                onClick={onReplayWelcome}
+                title="Replay welcome sequence"
+                aria-label="Replay welcome sequence"
+                className="aether-os-focus hidden min-h-[34px] min-w-[34px] items-center justify-center border sm:flex"
+                style={{
+                  borderColor: "rgb(var(--os-border-rgb) / 0.28)",
+                  color: "var(--os-text-secondary)",
+                }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
             )}
 
             <button
               type="button"
               onClick={onOpenPalette}
               aria-label="Open Command Palette (Ctrl+K)"
-              className="aether-mono aether-os-focus inline-flex min-h-[36px] items-center gap-1.5 border px-2.5 py-1 text-[10.5px]"
+              className="aether-mono aether-os-focus inline-flex min-h-[34px] items-center gap-1.5 border px-2.5 py-1 text-[10px]"
               style={{
                 borderColor: "rgb(var(--os-border-rgb) / 0.3)",
                 backgroundColor: "var(--os-bg-surface)",
@@ -195,12 +256,12 @@ export function AetherOsShell({
             >
               <Command className="h-3.5 w-3.5" style={{ color: "rgb(var(--os-accent-rgb))" }} />
               <span className="hidden sm:inline">WORKSPACES</span>
-              <kbd className="hidden text-[9.5px] opacity-65 xl:inline">Ctrl+K</kbd>
+              <kbd className="hidden text-[9px] opacity-65 2xl:inline">Ctrl+K</kbd>
             </button>
 
-            {/* PALETTE Switcher matching Screenshots 01-06 */}
+            {/* Palette Switcher — shown at 2xl+ so 1280-1440px laptops never crowd primary nav */}
             <div
-              className="hidden items-center gap-1 border px-1.5 py-1 md:flex"
+              className="hidden items-center gap-0.5 border px-1.5 py-1 2xl:flex"
               style={{
                 borderColor: "rgb(var(--os-border-rgb) / 0.22)",
                 backgroundColor: "var(--os-bg-surface)",
@@ -208,9 +269,6 @@ export function AetherOsShell({
               role="group"
               aria-label="Palette selector"
             >
-              <span className="aether-mono mr-1 text-[9.5px]" style={{ color: "var(--os-text-muted)" }}>
-                PALETTE
-              </span>
               {darkPalettes.map((pid) => {
                 const spec = AETHER_PALETTES[pid];
                 const selected = palette === pid;
@@ -220,11 +278,11 @@ export function AetherOsShell({
                     type="button"
                     onClick={() => setPalette(pid)}
                     aria-pressed={selected}
-                    className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px]"
+                    className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px]"
                     style={{
-                      backgroundColor: selected ? "rgb(var(--os-accent-rgb) / 0.22)" : "transparent",
+                      backgroundColor: selected ? "rgb(var(--os-accent-rgb) / 0.2)" : "transparent",
                       color: selected ? "var(--os-text-primary)" : "var(--os-text-muted)",
-                      border: selected ? "1px solid rgb(var(--os-accent-rgb) / 0.55)" : "1px solid transparent",
+                      border: selected ? "1px solid rgb(var(--os-accent-rgb) / 0.52)" : "1px solid transparent",
                     }}
                   >
                     <span className="h-2 w-2" style={{ backgroundColor: spec.swatchHex }} />
@@ -237,7 +295,7 @@ export function AetherOsShell({
                 onClick={toggleLightMode}
                 aria-label="Toggle Light surface theme"
                 aria-pressed={palette === "light"}
-                className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px]"
+                className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px]"
                 style={{
                   backgroundColor: palette === "light" ? "rgb(var(--os-accent-rgb) / 0.2)" : "transparent",
                   color: palette === "light" ? "rgb(var(--os-accent-rgb))" : "var(--os-text-secondary)",
@@ -249,7 +307,7 @@ export function AetherOsShell({
             </div>
 
             {/* Live Clock */}
-            <div className="aether-mono hidden text-right leading-tight xl:block">
+            <div className="aether-mono hidden text-right leading-tight 2xl:block">
               <div className="text-xs font-semibold" style={{ color: "var(--os-text-primary)" }}>
                 {timeStr}
               </div>
@@ -260,37 +318,71 @@ export function AetherOsShell({
 
             <button
               type="button"
-              onClick={onLockNow}
-              title={`Sentinel: ${sentinel?.state ?? "ACTIVE"} (Lock Session)`}
-              aria-label="Lock session"
-              className="aether-os-focus flex min-h-[36px] min-w-[36px] items-center justify-center border"
+              onClick={() => onNavigate("settings")}
+              title="System settings"
+              aria-label="System settings"
+              className="aether-os-focus hidden min-h-[34px] min-w-[34px] items-center justify-center border sm:flex"
               style={{
-                borderColor: "rgb(var(--os-border-rgb) / 0.3)",
+                borderColor: "rgb(var(--os-border-rgb) / 0.28)",
                 color: "var(--os-text-secondary)",
               }}
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Settings className="h-3.5 w-3.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={onLogout}
-              title={`Sign out (${user.callsign || user.display_name})`}
-              aria-label="Sign out"
-              className="aether-os-focus flex min-h-[36px] min-w-[36px] items-center justify-center border"
-              style={{
-                borderColor: "rgb(var(--os-border-rgb) / 0.3)",
-                color: "var(--os-text-secondary)",
-              }}
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
+            {isAuthenticated ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onLockNow}
+                  title={`Sentinel: ${sentinel?.state ?? "ACTIVE"} (Lock Session)`}
+                  aria-label="Lock session"
+                  className="aether-os-focus flex min-h-[34px] min-w-[34px] items-center justify-center border"
+                  style={{
+                    borderColor: "rgb(var(--os-border-rgb) / 0.28)",
+                    color: "var(--os-text-secondary)",
+                  }}
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  title={`Sign out (${user.callsign || user.display_name})`}
+                  aria-label="Sign out"
+                  className="aether-os-focus flex min-h-[34px] min-w-[34px] items-center justify-center border"
+                  style={{
+                    borderColor: "rgb(var(--os-border-rgb) / 0.28)",
+                    color: "var(--os-text-secondary)",
+                  }}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              onRequestAuth && (
+                <button
+                  type="button"
+                  onClick={onRequestAuth}
+                  className="aether-mono aether-os-focus inline-flex min-h-[34px] items-center gap-1.5 border px-2.5 text-[10px] tracking-[0.1em]"
+                  style={{
+                    borderColor: "rgb(var(--os-accent-rgb) / 0.55)",
+                    backgroundColor: "rgb(var(--os-accent-rgb) / 0.12)",
+                    color: "rgb(var(--os-accent-rgb))",
+                  }}
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">CONNECT</span>
+                </button>
+              )
+            )}
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation drawer"
-              className="aether-os-focus flex min-h-[40px] min-w-[40px] items-center justify-center border lg:hidden"
+              className="aether-os-focus flex min-h-[38px] min-w-[38px] items-center justify-center border lg:hidden"
               style={{
                 borderColor: "rgb(var(--os-border-rgb) / 0.3)",
                 color: "var(--os-text-primary)",
@@ -301,7 +393,7 @@ export function AetherOsShell({
           </div>
         </div>
 
-        {/* Tablet/Mobile Slide-down Menu */}
+        {/* Mobile/Tablet Drawer */}
         {mobileMenuOpen && (
           <nav
             aria-label="Mobile Navigation Menu"
@@ -322,7 +414,7 @@ export function AetherOsShell({
                     onNavigate(tab.id as ModuleId);
                     setMobileMenuOpen(false);
                   }}
-                  className="aether-mono flex min-h-[44px] items-center gap-2 border px-3 py-2 text-[11px]"
+                  className="aether-mono flex min-h-[42px] items-center gap-2 border px-3 py-2 text-[10px]"
                   style={{
                     borderColor: active ? "rgb(var(--os-accent-rgb))" : "rgb(var(--os-border-rgb) / 0.22)",
                     color: active ? "rgb(var(--os-accent-rgb))" : "var(--os-text-primary)",
@@ -339,7 +431,7 @@ export function AetherOsShell({
                 toggleLightMode();
                 setMobileMenuOpen(false);
               }}
-              className="aether-mono flex min-h-[44px] items-center gap-2 border px-3 py-2 text-[11px]"
+              className="aether-mono flex min-h-[42px] items-center gap-2 border px-3 py-2 text-[10px]"
               style={{ borderColor: "rgb(var(--os-border-rgb) / 0.22)" }}
             >
               {palette === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
@@ -350,7 +442,7 @@ export function AetherOsShell({
       </header>
 
       {/* Main Content Workspace */}
-      <main className="mx-auto w-full max-w-[1640px] flex-1 px-4 pt-4 pb-20 lg:pb-10">
+      <main className="mx-auto w-full max-w-[1860px] flex-1 px-3 pt-3 pb-20 lg:px-4 lg:pb-8">
         {children}
       </main>
 
@@ -390,16 +482,16 @@ export function AetherOsShell({
         </button>
       </nav>
 
-      {/* Bottom Executive Micro-Footer matching Screenshots 01-06 */}
+      {/* Bottom Micro-Footer */}
       <footer
-        className="aether-mono mx-auto hidden w-full max-w-[1640px] items-center justify-between px-6 py-1.5 text-[9.5px] uppercase lg:flex"
+        className="aether-mono mx-auto hidden w-full max-w-[1860px] items-center justify-between px-6 py-1.5 text-[9px] uppercase lg:flex"
         style={{ color: "var(--os-text-muted)" }}
       >
         <span>
-          {String(activeModule).toUpperCase()} · SENTINEL {sentinel?.state ?? "ACTIVE"}
+          {String(activeModule).toUpperCase()} · SENTINEL {isAuthenticated ? (sentinel?.state ?? "ACTIVE") : "LOCAL MODE"}
         </span>
         <span>
-          {activeSessionsCount} SESSIONS · {user.callsign || "OPERATOR"} · LOCAL MODE
+          {activeSessionsCount} SESSIONS · {user.callsign || "COMMANDER"} · {isAuthenticated ? "CONNECTED" : "STANDALONE"}
         </span>
       </footer>
     </div>

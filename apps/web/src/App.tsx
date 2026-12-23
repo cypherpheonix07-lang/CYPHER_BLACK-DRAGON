@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { parseModuleFromHash, syncHashToModule } from "./app/router";
-import { OsAuthScreen } from "./app/OsAuthScreen";
+import { AuthPortal } from "./components/AuthPortal";
+import { WelcomeSequence } from "./components/welcome/WelcomeSequence";
 import { useAgentStore } from "./stores/cognitiveAgentStore";
 import { apiRequest, getStoredToken, setStoredToken } from "./services/api";
 import { cognitiveOsApi } from "./services/cognitiveOsApi";
 import { realtimeManager } from "./services/realtime/connectionManager";
+import { applyPaletteToDocument, useAetherThemeStore } from "./stores/aetherThemeStore";
 import { useHudStore } from "./stores/hudStore";
 import type {
   LiveTelemetry,
@@ -16,6 +19,20 @@ import type {
 } from "./types/aether";
 
 const LazyCognitiveOsWorkspace = lazy(() => import("./app/CognitiveOsWorkspace"));
+
+const WELCOME_SEEN_KEY = "aether_welcome_seen_v1";
+
+const LOCAL_DISPLAY_OPERATOR: UserProfileInfo = {
+  id: "local-operator",
+  email: "",
+  username: "commander",
+  role: "operator",
+  display_name: "Commander",
+  callsign: "COMMANDER",
+  perspective_3d: true,
+  reduced_motion: false,
+  performance_mode: false,
+};
 
 interface MeResponse {
   user: UserProfileInfo;
@@ -29,22 +46,38 @@ interface MeResponse {
 
 export function App() {
   const [user, setUser] = useState<UserProfileInfo | null>(null);
-  const [authLoading, setAuthLoading] = useState(() => Boolean(getStoredToken()));
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.sessionStorage.getItem(WELCOME_SEEN_KEY) !== "1";
+    } catch {
+      return true;
+    }
+  });
   const [isLocked, setIsLocked] = useState(false);
   const [lockReason, setLockReason] = useState<string | undefined>(undefined);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [perspective3D, setPerspective3D] = useState(true);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+  );
   const [performanceMode, setPerformanceMode] = useState(false);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [specialistsCount, setSpecialistsCount] = useState(5);
-  const [activeSessionsCount, setActiveSessionsCount] = useState(1);
+  const [activeSessionsCount, setActiveSessionsCount] = useState(0);
+  const [voiceReady, setVoiceReady] = useState(false);
+
+  const palette = useAetherThemeStore((s) => s.palette);
 
   const {
     activeModule,
     coreState,
     telemetry,
     sentinel,
+    providerHealth,
     commandPaletteOpen,
     wsStatus,
     setActiveModule,
@@ -58,6 +91,10 @@ export function App() {
     pushNotification,
   } = useHudStore();
 
+  useEffect(() => {
+    applyPaletteToDocument(palette);
+  }, [palette]);
+
   const navigateTo = useCallback(
     (mod: ModuleId) => {
       const target = mod === "hud" ? "command-centre" : mod;
@@ -66,6 +103,19 @@ export function App() {
     },
     [setActiveModule]
   );
+
+  const handleCompleteWelcome = useCallback(() => {
+    setShowWelcome(false);
+    try {
+      window.sessionStorage.setItem(WELCOME_SEEN_KEY, "1");
+    } catch {
+      // sessionStorage may be blocked
+    }
+  }, []);
+
+  const handleReplayWelcome = useCallback(() => {
+    setShowWelcome(true);
+  }, []);
 
   useEffect(() => {
     const initial = parseModuleFromHash();
@@ -79,6 +129,9 @@ export function App() {
         e.preventDefault();
         setCommandPaletteOpen(true);
       }
+      if (e.key === "Escape" && authModalOpen) {
+        setAuthModalOpen(false);
+      }
     };
     window.addEventListener("hashchange", onHashChange);
     window.addEventListener("keydown", onKeyDown);
@@ -86,7 +139,17 @@ export function App() {
       window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [setActiveModule, setCommandPaletteOpen]);
+  }, [setActiveModule, setCommandPaletteOpen, authModalOpen]);
+
+  // Probe unauthenticated voice capability once for honest welcome readiness
+  useEffect(() => {
+    const hasBrowserSpeech =
+      typeof window !== "undefined" &&
+      ("speechSynthesis" in window || "SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+    apiRequest<{ python_mic_available?: boolean; local_tts_available?: boolean }>("/api/v1/voice/capabilities")
+      .then((c) => setVoiceReady(Boolean(c.python_mic_available || c.local_tts_available || hasBrowserSpeech)))
+      .catch(() => setVoiceReady(hasBrowserSpeech));
+  }, []);
 
   const handleLockedError = useCallback(
     (reason: string) => {
@@ -116,11 +179,10 @@ export function App() {
   const loadSession = useCallback(async () => {
     if (!getStoredToken()) {
       setUser(null);
-      setAuthLoading(false);
+      setActiveSessionsCount(0);
       return;
     }
 
-    setAuthLoading(true);
     apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
       .then((caps) => setCapabilities(caps))
       .catch(() => {});
@@ -128,6 +190,7 @@ export function App() {
     try {
       const me = await apiRequest<MeResponse>("/api/v1/auth/me");
       setUser(me.user);
+      setAuthModalOpen(false);
       setIsLocked(me.session.is_locked);
       setLockReason(me.session.lock_reason || undefined);
       setSentinel(me.session.sentinel);
@@ -145,8 +208,7 @@ export function App() {
     } catch {
       setStoredToken(null);
       setUser(null);
-    } finally {
-      setAuthLoading(false);
+      setActiveSessionsCount(0);
     }
   }, [setCoreState, setSentinel, setProviderHealth, refreshOverviewCounts]);
 
@@ -272,6 +334,10 @@ export function App() {
   ]);
 
   const handleManualLock = async () => {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
     try {
       await apiRequest("/api/v1/sentinel/lock", { method: "POST" });
       handleLockedError("Manual operator lock");
@@ -290,6 +356,7 @@ export function App() {
     setStoredToken(null);
     setUser(null);
     setIsLocked(false);
+    setActiveSessionsCount(0);
   };
 
   const handleUpdateUiSettings = async (patch: {
@@ -302,74 +369,108 @@ export function App() {
     if (typeof patch.perspective_3d === "boolean") setPerspective3D(patch.perspective_3d);
     if (typeof patch.reduced_motion === "boolean") setReducedMotion(patch.reduced_motion);
     if (typeof patch.performance_mode === "boolean") setPerformanceMode(patch.performance_mode);
+    if (!user) return;
     await apiRequest("/api/v1/settings/hud", { method: "PUT", body: JSON.stringify(patch) }, handleLockedError);
-    if (user) {
-      setUser({
-        ...user,
-        display_name: patch.display_name ?? user.display_name,
-        callsign: patch.callsign ?? user.callsign,
-      });
-    }
+    setUser({
+      ...user,
+      display_name: patch.display_name ?? user.display_name,
+      callsign: patch.callsign ?? user.callsign,
+    });
   };
 
-  if (authLoading) {
-    return (
-      <div
-        className="aether-mono flex min-h-screen items-center justify-center text-xs tracking-[0.26em]"
-        style={{ backgroundColor: "var(--os-bg-canvas)", color: "rgb(var(--os-accent-rgb))" }}
-      >
-        INITIALIZING AETHER COGNITIVE OS...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <OsAuthScreen onAuthenticated={loadSession} />;
-  }
+  const isAuthenticated = Boolean(user);
+  const displayUser = user ?? LOCAL_DISPLAY_OPERATOR;
+  const gatewayAvailable = providerHealth.some((p) => p.state === "connected");
 
   return (
-    <Suspense
-      fallback={
+    <>
+      {showWelcome && (
+        <WelcomeSequence
+          onComplete={handleCompleteWelcome}
+          operatorCallsign={user?.callsign}
+          reducedMotion={reducedMotion}
+          performanceMode={performanceMode}
+          readiness={{
+            backendConnected: isAuthenticated,
+            voiceAvailable: voiceReady,
+            gatewayAvailable,
+            wsStatus,
+          }}
+        />
+      )}
+
+      {/* On-demand operator session modal — preserves real backend auth without gating the welcome experience */}
+      {authModalOpen && (
         <div
-          className="aether-mono flex min-h-screen items-center justify-center text-xs tracking-[0.26em]"
-          style={{ backgroundColor: "var(--os-bg-canvas)", color: "rgb(var(--os-accent-rgb))" }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Connect AETHER backend session"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuthModalOpen(false);
+          }}
         >
-          LOADING COGNITIVE WORKSPACE...
+          <div className="relative w-full max-w-4xl">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              aria-label="Close session dialog"
+              className="aether-os-focus absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center border border-[#5C92AC]/40 bg-[#080E16] text-[#EAF2F8] hover:border-[#00E5FF] hover:text-[#00E5FF]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <AuthPortal mode="login" onAuthenticated={loadSession} />
+          </div>
         </div>
-      }
-    >
-      <LazyCognitiveOsWorkspace
-        user={user}
-        activeModule={activeModule}
-        telemetry={telemetry}
-        sentinel={sentinel}
-        capabilities={capabilities}
-        coreState={coreState}
-        wsStatus={wsStatus}
-        commandPaletteOpen={commandPaletteOpen}
-        isLocked={isLocked}
-        lockReason={lockReason}
-        perspective3D={perspective3D}
-        reducedMotion={reducedMotion}
-        performanceMode={performanceMode}
-        pendingApprovalsCount={pendingApprovalsCount}
-        specialistsCount={specialistsCount}
-        activeSessionsCount={activeSessionsCount}
-        navigateTo={navigateTo}
-        setCommandPaletteOpen={setCommandPaletteOpen}
-        setCoreState={setCoreState}
-        handleManualLock={handleManualLock}
-        handleLogout={handleLogout}
-        handleLockedError={handleLockedError}
-        handleUpdateUiSettings={handleUpdateUiSettings}
-        onUnlocked={() => {
-          setIsLocked(false);
-          setLockReason(undefined);
-          setCoreState("IDLE");
-          loadSession();
-        }}
-      />
-    </Suspense>
+      )}
+
+      <Suspense
+        fallback={
+          <div
+            className="aether-mono flex min-h-screen items-center justify-center text-xs tracking-[0.26em]"
+            style={{ backgroundColor: "var(--os-bg-canvas)", color: "rgb(var(--os-accent-rgb))" }}
+          >
+            LOADING COGNITIVE WORKSPACE...
+          </div>
+        }
+      >
+        <LazyCognitiveOsWorkspace
+          user={displayUser}
+          isAuthenticated={isAuthenticated}
+          activeModule={activeModule}
+          telemetry={telemetry}
+          sentinel={sentinel}
+          capabilities={capabilities}
+          providerHealth={providerHealth}
+          coreState={coreState}
+          wsStatus={wsStatus}
+          commandPaletteOpen={commandPaletteOpen}
+          isLocked={isLocked}
+          lockReason={lockReason}
+          perspective3D={perspective3D}
+          reducedMotion={reducedMotion}
+          performanceMode={performanceMode}
+          pendingApprovalsCount={pendingApprovalsCount}
+          specialistsCount={specialistsCount}
+          activeSessionsCount={activeSessionsCount}
+          navigateTo={navigateTo}
+          setCommandPaletteOpen={setCommandPaletteOpen}
+          setCoreState={setCoreState}
+          handleManualLock={handleManualLock}
+          handleLogout={handleLogout}
+          handleLockedError={handleLockedError}
+          handleUpdateUiSettings={handleUpdateUiSettings}
+          onReplayWelcome={handleReplayWelcome}
+          onRequestAuth={() => setAuthModalOpen(true)}
+          onUnlocked={() => {
+            setIsLocked(false);
+            setLockReason(undefined);
+            setCoreState("IDLE");
+            loadSession();
+          }}
+        />
+      </Suspense>
+    </>
   );
 }
 

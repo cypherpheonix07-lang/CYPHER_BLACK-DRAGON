@@ -181,14 +181,18 @@ async function installCognitiveOsMocks(page: Page) {
 
 test.describe("AETHER Cognitive OS E2E", () => {
   for (const vp of VIEWPORTS) {
-    test(`welcome & auth gate renders cleanly without horizontal overflow at ${vp.label}`, async ({ page }) => {
+    test(`welcome sequence & command centre renders cleanly without auth screen or overflow at ${vp.label}`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on("pageerror", (err) => pageErrors.push(err.message));
 
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/");
-      await expect(page.getByText(/AETHER \/\/ COGNITIVE OS/i)).toBeVisible();
-      await expect(page.getByText(/COGNITIVE STATE ENGINE/i)).toBeVisible();
+      await expect(page.getByText(/WELCOME HOME, COMMANDER/i)).toBeVisible();
+      await expect(page.getByRole("button", { name: /SKIP INTRO/i })).toBeVisible();
+      await page.getByRole("button", { name: /SKIP INTRO/i }).click();
+
+      await expect(page.getByText(/AETHER OS/i).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /Replay welcome sequence/i }).first()).toBeVisible();
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       expect(overflow).toBe(false);
@@ -212,19 +216,24 @@ test.describe("AETHER Cognitive OS E2E", () => {
     });
   }
 
-  test("supports Dark/Light surface toggle and reduced motion on entry portal", async ({ page }) => {
+  test("supports Dark/Light surface toggle and reduced motion on welcome experience", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
 
-    const toggle = page.getByLabel("Toggle Light or Dark surface theme");
+    const skip = page.getByRole("button", { name: /SKIP INTRO/i });
+    if (await skip.isVisible().catch(() => false)) {
+      await skip.click();
+    }
+
+    const toggle = page.getByLabel("Toggle Light surface theme");
     await toggle.click();
     const theme = await page.evaluate(() => document.documentElement.dataset.aetherTheme);
     expect(theme).toBe("light");
 
     await toggle.click();
     const darkTheme = await page.evaluate(() => document.documentElement.dataset.aetherTheme);
-    expect(darkTheme).toBe("ember");
+    expect(darkTheme).toBe("cyan");
   });
 
   test("navigates primary 6 hubs, Command Palette, Dark/Light theme, and Agents chat handoff", async ({ page }) => {

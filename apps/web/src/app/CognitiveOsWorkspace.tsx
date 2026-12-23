@@ -39,6 +39,7 @@ import type {
   CoreVisualState,
   LiveTelemetry,
   ModuleId,
+  ProviderHealthSnapshot,
   SentinelState,
   SystemCapabilities,
   UserProfileInfo,
@@ -46,10 +47,12 @@ import type {
 
 export interface CognitiveOsWorkspaceProps {
   user: UserProfileInfo;
+  isAuthenticated: boolean;
   activeModule: ModuleId;
   telemetry: LiveTelemetry | null;
   sentinel: SentinelState | null;
   capabilities: SystemCapabilities | null;
+  providerHealth?: ProviderHealthSnapshot[];
   coreState: CoreVisualState;
   wsStatus: WsConnectionStatus;
   commandPaletteOpen: boolean;
@@ -74,15 +77,19 @@ export interface CognitiveOsWorkspaceProps {
     display_name?: string;
     callsign?: string;
   }) => Promise<void>;
+  onReplayWelcome?: () => void;
+  onRequestAuth?: () => void;
   onUnlocked: () => void;
 }
 
 export default function CognitiveOsWorkspace({
   user,
+  isAuthenticated,
   activeModule,
   telemetry,
   sentinel,
   capabilities,
+  providerHealth = [],
   coreState,
   wsStatus,
   commandPaletteOpen,
@@ -101,13 +108,15 @@ export default function CognitiveOsWorkspace({
   handleLogout,
   handleLockedError,
   handleUpdateUiSettings,
+  onReplayWelcome,
+  onRequestAuth,
   onUnlocked,
 }: CognitiveOsWorkspaceProps) {
   const effectiveModule: ModuleId = activeModule === "hud" ? "command-centre" : activeModule;
 
   return (
     <>
-      {isLocked && (
+      {isLocked && isAuthenticated && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
           <div className="w-full max-w-5xl">
             <AuthPortal
@@ -126,31 +135,41 @@ export default function CognitiveOsWorkspace({
         onClose={() => setCommandPaletteOpen(false)}
         onNavigate={navigateTo}
         onLockNow={handleManualLock}
+        onReplayWelcome={onReplayWelcome}
       />
 
       <AetherOsShell
         user={user}
+        isAuthenticated={isAuthenticated}
         activeModule={effectiveModule}
         wsStatus={wsStatus}
         pendingApprovalsCount={pendingApprovalsCount}
         specialistsCount={specialistsCount}
         activeSessionsCount={activeSessionsCount}
         sentinel={sentinel}
+        providerHealth={providerHealth}
         onNavigate={navigateTo}
         onOpenPalette={() => setCommandPaletteOpen(true)}
+        onReplayWelcome={onReplayWelcome}
+        onRequestAuth={onRequestAuth}
         onLockNow={handleManualLock}
         onLogout={handleLogout}
       >
-        {/* 6 Primary Cognitive OS Hubs (Screenshots 01-06) */}
+        {/* Command Centre & Primary Hubs */}
         {effectiveModule === "command-centre" && (
           <OverviewHub
             user={user}
+            isAuthenticated={isAuthenticated}
             telemetry={telemetry}
             coreState={coreState}
+            wsStatus={wsStatus}
+            providerHealth={providerHealth}
             reducedMotion={reducedMotion}
             performanceMode={performanceMode}
             onNavigate={navigateTo}
             onLockedError={handleLockedError}
+            onReplayWelcome={onReplayWelcome}
+            onRequestAuth={onRequestAuth}
           />
         )}
         {effectiveModule === "agents" && (
@@ -165,7 +184,7 @@ export default function CognitiveOsWorkspace({
           <UsageHub onNavigate={navigateTo} onLockedError={handleLockedError} />
         )}
 
-        {/* Secondary AETHER Cognitive Workspaces via Command Palette */}
+        {/* Secondary AETHER Cognitive Workspaces */}
         {effectiveModule === "ai-assistant" && (
           <AiAssistantView onLockedError={handleLockedError} setCoreState={setCoreState} />
         )}

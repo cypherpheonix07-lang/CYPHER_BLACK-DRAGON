@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type AetherPaletteId = "ember" | "titanium" | "obsidian" | "light";
+export type AetherPaletteId = "cyan" | "titanium" | "obsidian" | "ember" | "light";
 
 export interface PaletteSpec {
   id: AetherPaletteId;
@@ -25,6 +25,33 @@ export interface PaletteSpec {
 }
 
 export const AETHER_PALETTES: Record<AetherPaletteId, PaletteSpec> = {
+  cyan: {
+    id: "cyan", label: "CYAN", swatchHex: "#00E5FF", isLight: false,
+    accentRgb: "0 229 255", accentSecRgb: "142 164 184", warnRgb: "245 166 35",
+    critRgb: "244 91 105", okRgb: "46 230 166", borderRgb: "92 146 172",
+    bgCanvas: "#03060A", bgSurface: "#080E16", bgElevated: "#0D1622",
+    textPrimary: "#EAF2F8", textSecondary: "#9CB2C5", textMuted: "#60778C",
+    onAccent: "#03060A", gridLine: "rgba(0, 229, 255, 0.048)",
+    shadow: "0 14px 38px rgba(0, 0, 0, 0.62)",
+  },
+  titanium: {
+    id: "titanium", label: "TITANIUM", swatchHex: "#C5D2DE", isLight: false,
+    accentRgb: "197 210 222", accentSecRgb: "130 148 164", warnRgb: "245 166 35",
+    critRgb: "244 91 105", okRgb: "46 230 166", borderRgb: "120 134 148",
+    bgCanvas: "#06080B", bgSurface: "#0D1116", bgElevated: "#141A21",
+    textPrimary: "#F0F4F8", textSecondary: "#A7B5C2", textMuted: "#697785",
+    onAccent: "#07090C", gridLine: "rgba(197, 210, 222, 0.045)",
+    shadow: "0 14px 38px rgba(0, 0, 0, 0.58)",
+  },
+  obsidian: {
+    id: "obsidian", label: "OBSIDIAN", swatchHex: "#5BC8FF", isLight: false,
+    accentRgb: "91 200 255", accentSecRgb: "90 120 145", warnRgb: "245 166 35",
+    critRgb: "244 91 105", okRgb: "46 230 166", borderRgb: "74 102 126",
+    bgCanvas: "#040507", bgSurface: "#0A0D12", bgElevated: "#11161F",
+    textPrimary: "#E6EEF5", textSecondary: "#95A8B8", textMuted: "#5E7182",
+    onAccent: "#040507", gridLine: "rgba(91, 200, 255, 0.042)",
+    shadow: "0 14px 38px rgba(0, 0, 0, 0.65)",
+  },
   ember: {
     id: "ember", label: "EMBER", swatchHex: "#E5A15A", isLight: false,
     accentRgb: "229 161 90", accentSecRgb: "190 120 68", warnRgb: "238 172 84",
@@ -34,46 +61,28 @@ export const AETHER_PALETTES: Record<AetherPaletteId, PaletteSpec> = {
     onAccent: "#17100A", gridLine: "rgba(190, 135, 88, 0.055)",
     shadow: "0 12px 32px rgba(0, 0, 0, 0.48)",
   },
-  titanium: {
-    id: "titanium", label: "TITANIUM", swatchHex: "#C7BDAE", isLight: false,
-    accentRgb: "199 189 174", accentSecRgb: "159 145 126", warnRgb: "225 162 82",
-    critRgb: "205 86 69", okRgb: "150 184 130", borderRgb: "143 132 118",
-    bgCanvas: "#080808", bgSurface: "#121212", bgElevated: "#1C1B19",
-    textPrimary: "#F0EDE7", textSecondary: "#B8B1A6", textMuted: "#858078",
-    onAccent: "#11100E", gridLine: "rgba(190, 180, 164, 0.05)",
-    shadow: "0 12px 32px rgba(0, 0, 0, 0.48)",
-  },
-  obsidian: {
-    id: "obsidian", label: "OBSIDIAN", swatchHex: "#B8784D", isLight: false,
-    accentRgb: "184 120 77", accentSecRgb: "139 83 51", warnRgb: "220 151 69",
-    critRgb: "205 86 69", okRgb: "150 184 130", borderRgb: "135 88 58",
-    bgCanvas: "#060606", bgSurface: "#10100F", bgElevated: "#1A1714",
-    textPrimary: "#F0E8DE", textSecondary: "#B5A391", textMuted: "#827568",
-    onAccent: "#120D08", gridLine: "rgba(184, 120, 77, 0.045)",
-    shadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
-  },
   light: {
-    id: "light", label: "LIGHT", swatchHex: "#A66A3F", isLight: true,
-    accentRgb: "151 91 48", accentSecRgb: "174 119 78", warnRgb: "164 103 36",
-    critRgb: "160 54 42", okRgb: "52 112 76", borderRgb: "160 136 111",
-    bgCanvas: "#F0EBE3", bgSurface: "#FAF8F4", bgElevated: "#E7DFD4",
-    textPrimary: "#25201B", textSecondary: "#51483E", textMuted: "#776B5D",
-    onAccent: "#FFFFFF", gridLine: "rgba(96, 73, 51, 0.07)",
-    shadow: "0 8px 22px rgba(36, 27, 18, 0.1)",
+    id: "light", label: "LIGHT", swatchHex: "#007A94", isLight: true,
+    accentRgb: "0 122 148", accentSecRgb: "64 90 112", warnRgb: "184 108 16",
+    critRgb: "190 46 62", okRgb: "22 128 92", borderRgb: "110 132 150",
+    bgCanvas: "#EFF3F6", bgSurface: "#FAFCFD", bgElevated: "#E2E9EE",
+    textPrimary: "#0E1721", textSecondary: "#3E5266", textMuted: "#607488",
+    onAccent: "#FFFFFF", gridLine: "rgba(14, 52, 74, 0.06)",
+    shadow: "0 8px 24px rgba(10, 26, 40, 0.09)",
   },
 };
 
 const STORAGE_KEY = "aether_os_palette";
 
 function readInitialPalette(): AetherPaletteId {
-  if (typeof window === "undefined") return "ember";
+  if (typeof window === "undefined") return "cyan";
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY) as AetherPaletteId | null;
     if (raw && raw in AETHER_PALETTES) return raw;
   } catch {
     // Storage may be unavailable in restricted browser contexts.
   }
-  return "ember";
+  return "cyan";
 }
 
 export function applyPaletteToDocument(id: AetherPaletteId): void {
@@ -100,12 +109,14 @@ export function applyPaletteToDocument(id: AetherPaletteId): void {
 
 interface AetherThemeState {
   palette: AetherPaletteId;
+  lastDarkPalette: Exclude<AetherPaletteId, "light">;
   setPalette: (id: AetherPaletteId) => void;
   toggleLightMode: () => void;
 }
 
 export const useAetherThemeStore = create<AetherThemeState>((set, get) => ({
   palette: readInitialPalette(),
+  lastDarkPalette: "cyan",
   setPalette: (id) => {
     applyPaletteToDocument(id);
     try {
@@ -113,10 +124,14 @@ export const useAetherThemeStore = create<AetherThemeState>((set, get) => ({
     } catch {
       // Storage may be unavailable in restricted browser contexts.
     }
-    set({ palette: id });
+    set((state) => ({
+      palette: id,
+      lastDarkPalette: id === "light" ? state.lastDarkPalette : id,
+    }));
   },
   toggleLightMode: () => {
-    const next: AetherPaletteId = get().palette === "light" ? "ember" : "light";
+    const current = get().palette;
+    const next: AetherPaletteId = current === "light" ? get().lastDarkPalette : "light";
     get().setPalette(next);
   },
 }));

@@ -3,12 +3,12 @@
 
 @layer base {
   :root {
-    --r: 229;
-    --g: 161;
-    --b: 90;
+    --r: 0;
+    --g: 229;
+    --b: 255;
     --accent: rgb(var(--os-accent-rgb));
-    --accent-dim: rgb(var(--os-accent-rgb) / 0.16);
-    --accent-glow: rgb(var(--os-accent-rgb) / 0.45);
+    --accent-dim: rgb(var(--os-accent-rgb) / 0.14);
+    --accent-glow: rgb(var(--os-accent-rgb) / 0.42);
     --glow-mult: 1;
 
     --aether-bg: var(--os-bg-canvas);
@@ -30,20 +30,25 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(var(--os-accent-rgb) / 0.35) var(--os-bg-canvas);
+    scrollbar-color: rgb(var(--os-accent-rgb) / 0.3) var(--os-bg-canvas);
   }
 
   body {
     margin: 0;
     background: var(--os-bg-canvas);
     color: var(--os-text-primary);
-    font-family: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+    font-family: "IBM Plex Sans", "Space Grotesk", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
   }
 }
 
 .font-hud {
-  font-family: "Orbitron", "Space Grotesk", "Segoe UI", sans-serif;
+  font-family: "Space Grotesk", system-ui, sans-serif;
 }
 
 .font-mono-tech {
@@ -62,7 +67,7 @@
 
 .hud-glass {
   background: var(--os-bg-surface);
-  border: 1px solid rgb(var(--os-border-rgb) / 0.22);
+  border: 1px solid rgb(var(--os-border-rgb) / 0.24);
   box-shadow: var(--os-panel-shadow);
 }
 
@@ -80,38 +85,14 @@
 
 .hud-chamfer {
   clip-path: polygon(
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px),
-    0 12px
-  );
-}
-
-.hud-slant-tab {
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-}
-
-.hud-slant-left {
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
-}
-
-.hud-ruler-x {
-  background-image: repeating-linear-gradient(
-    to right,
-    rgba(154, 181, 189, 0.45) 0 1px,
-    transparent 1px 7px
-  );
-}
-
-.hud-ruler-y {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(154, 181, 189, 0.45) 0 1px,
-    transparent 1px 6px
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
   );
 }
 
