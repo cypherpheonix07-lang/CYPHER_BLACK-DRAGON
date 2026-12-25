@@ -31,9 +31,9 @@ children.push(
   })
 );
 
-if (fs.existsSync(path.join(root, "main.py"))) {
+if (fs.existsSync(path.join(root, "backend", "integration_server.py"))) {
   children.push(
-    spawn(pyExe, ["-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000"], {
+    spawn(pyExe, ["-m", "uvicorn", "backend.integration_server:app", "--host", "127.0.0.1", "--port", "8000"], {
       cwd: root,
       stdio: "inherit",
     })

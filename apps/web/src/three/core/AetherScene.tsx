@@ -4,7 +4,7 @@ import { EffectComposer, Bloom } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { AETHER_TOKENS, type QualityTier } from "../../styles/tokens";
 import { detectGraphicsCapabilities, resolveQualityTier } from "../gpuDetect";
-import { ModelLoadingBoundary } from "../components/ModelLoadingBoundary";
+import { ModelLoadingBoundary } from "../shared/ModelLoadingBoundary";
 import { AetherCore } from "./AetherCore";
 import { CoreLighting } from "./CoreLighting";
 import { EnergyPulse } from "./EnergyPulse";

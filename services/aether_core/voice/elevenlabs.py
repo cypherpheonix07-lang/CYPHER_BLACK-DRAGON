@@ -34,9 +34,15 @@ def is_elevenlabs_configured(settings: Settings) -> bool:
 def get_elevenlabs_status(settings: Settings) -> Dict[str, Any]:
     """Return safe, redacted ElevenLabs configuration metadata for UI diagnostics."""
     configured = is_elevenlabs_configured(settings)
+    agent_key = (settings.elevenlabs_agent_api_key or "").strip()
+    agent_key_ok = bool(agent_key) and not agent_key.lower().startswith(("replace_with_", "your_"))
+    agent_id = (settings.elevenlabs_agent_id or "").strip()
+    agent_id_ok = bool(agent_id) and not agent_id.lower().startswith(("replace_with_", "your_"))
     voice_id = (settings.elevenlabs_voice_id or "").strip()
     return {
         "configured": configured,
+        "agent_configured": bool(configured or agent_key_ok),
+        "has_agent_id": agent_id_ok,
         "has_default_voice_id": bool(voice_id),
         "default_voice_id": voice_id or None,
         "model_id": (settings.elevenlabs_model_id or "eleven_multilingual_v2").strip(),

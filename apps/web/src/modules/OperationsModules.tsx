@@ -9,7 +9,7 @@ import {
   Key,
   Shield,
 } from "lucide-react";
-import { HudFrame } from "../components/HudFrame";
+import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
 import {

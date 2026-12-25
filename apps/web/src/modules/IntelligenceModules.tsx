@@ -9,7 +9,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { HudFrame } from "../components/HudFrame";
+import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { ActionLifecycleBar } from "../components/status/ActionLifecycleBar";
 import { apiRequest } from "../services/api";
 import { useHudStore } from "../stores/hudStore";

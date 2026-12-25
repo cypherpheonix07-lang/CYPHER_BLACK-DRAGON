@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { AdaptiveCanvas } from "./AdaptiveCanvas";
-import { EnvironmentLighting } from "./EnvironmentLighting";
+import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
+import { EnvironmentLighting } from "../shared/EnvironmentLighting";
 
 const BONE_PAIRS: Array<[number, number]> = [
   [0, 1], [1, 2], [2, 3], [3, 4],

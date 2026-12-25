@@ -29,6 +29,14 @@ Built with a **Python-first 3.14 multimodal backend** (`backend/aether/main.py` 
 - **Voice & Motion (`services/aether_core/voice`, `vision/gesture_engine.py`):** Modular `AudioDeviceManager`, NumPy VAD, structured `{intent, entities, requires_confirmation}` parser, `Piper TTS` / Windows `pyttsx3`, `faster-whisper` STT adapter (gracefully gated by host RAM & App Control policy), 21-landmark hand geometry, and a real NumPy/SciPy Custom Gesture Training Studio with LOOCV accuracy & confusion matrix.
 - **Integrations, Devices & Automation:** Real Google OAuth2 (Gmail & Calendar), Home Assistant REST & MQTT gateways, explicitly badged `[SIMULATED]` smart home sandbox, `TRIGGER -> CONDITION -> AI -> ACTION` automation workflows, paired loopback Windows Companion (`127.0.0.1:8421`), and Tauri 2 shell scaffold (`apps/desktop/src-tauri`).
 
+## Repository Layout
+- **`apps/web/`** — React 19 + TypeScript + Vite + Three.js Command Centre & 3D AI Core (`src/three/core/`, `src/three/scenes/`, `src/three/shared/`, `src/components/auth/`, `src/components/command-centre/`, `src/components/voice/`, `src/components/welcome/`)
+- **`apps/desktop/`** — Tauri 2 desktop shell scaffold
+- **`backend/`** — FastAPI launcher (`backend/aether/main.py`), provider validation adapters, and standalone integration test server (`backend/integration_server.py`)
+- **`services/aether_core/`** — Core FastAPI app, SQLAlchemy/Alembic DB, AI orchestration, security, vision, and voice (including ElevenLabs TTS & Instant Voice Cloning)
+- **`docs/`** — Consolidated documentation ([docs/README.md](docs/README.md))
+- **`scripts/`**, **`infrastructure/`**, **`evals/`**, **`tests/`** — Tooling, Docker/Mosquitto configs, AI evaluation sets, and test suites
+
 ## Verification Commands
 ```bat
 .\.venv\Scripts\python.exe -m pytest tests -v

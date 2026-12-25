@@ -2,8 +2,8 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
-import { AdaptiveCanvas } from "./AdaptiveCanvas";
-import { EnvironmentLighting } from "./EnvironmentLighting";
+import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
+import { EnvironmentLighting } from "../shared/EnvironmentLighting";
 
 interface SystemTelemetrySceneProps {
   perCore: number[];

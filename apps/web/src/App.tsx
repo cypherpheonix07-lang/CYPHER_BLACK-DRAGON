@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { parseModuleFromHash, syncHashToModule } from "./app/router";
-import { AuthPortal } from "./components/AuthPortal";
+import { AuthPortal } from "./components/auth/AuthPortal";
 import { WelcomeSequence } from "./components/welcome/WelcomeSequence";
 import { useAgentStore } from "./stores/cognitiveAgentStore";
 import { apiRequest, getStoredToken, setStoredToken } from "./services/api";

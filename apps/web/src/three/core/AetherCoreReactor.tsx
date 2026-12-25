@@ -1,6 +1,6 @@
 import type { CoreVisualState } from "../../types/aether";
-import { AetherScene } from "../core/AetherScene";
-import { resolveAetherCoreState } from "../core/CoreStateController";
+import { AetherScene } from "./AetherScene";
+import { resolveAetherCoreState } from "./CoreStateController";
 
 export function AetherCoreReactor({
   coreState,

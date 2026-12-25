@@ -7,7 +7,7 @@ import {
   Trash2,
   UserCheck,
 } from "lucide-react";
-import { HudFrame } from "../components/HudFrame";
+import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
 import { useHudStore } from "../stores/hudStore";

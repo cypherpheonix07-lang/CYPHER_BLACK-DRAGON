@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, Check, Copy, RefreshCw, Upload, Volume2 } from "lucide-react";
-import { HudFrame } from "../HudFrame";
+import { HUDFrame as HudFrame } from "../hud/HUDFrame";
 import { apiRequest, getStoredToken } from "../../services/api";
 
 interface ElevenLabsVoice {

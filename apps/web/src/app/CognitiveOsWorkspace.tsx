@@ -1,4 +1,4 @@
-import { AuthPortal } from "../components/AuthPortal";
+import { AuthPortal } from "../components/auth/AuthPortal";
 import { AetherOsShell } from "../components/os/AetherOsShell";
 import { CommandPaletteOs } from "../components/os/CommandPaletteOs";
 import { OverviewHub } from "../pages/os/OverviewHub";

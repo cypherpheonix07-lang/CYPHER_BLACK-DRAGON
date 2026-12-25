@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { ShieldCheck, Sun, Moon } from "lucide-react";
-import { AuthPortal } from "../components/AuthPortal";
-import { applyPaletteToDocument, useAetherThemeStore } from "../stores/aetherThemeStore";
+import { AuthPortal } from "./AuthPortal";
+import { applyPaletteToDocument, useAetherThemeStore } from "../../stores/aetherThemeStore";
 
 export function OsAuthScreen({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { palette, toggleLightMode } = useAetherThemeStore();

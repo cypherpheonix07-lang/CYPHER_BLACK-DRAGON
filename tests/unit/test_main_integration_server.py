@@ -1,4 +1,4 @@
-"""Unit tests for the standalone main.py Python API integration test server."""
+"""Unit tests for the standalone backend/integration_server.py API integration test server."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-import main as integration_main
+import backend.integration_server as integration_main
 
 
 def test_health_and_config_status_never_leak_secrets(monkeypatch: pytest.MonkeyPatch) -> None:

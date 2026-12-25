@@ -5,7 +5,7 @@
   "description": "AETHER Local-First Python AI OS + Spatial Tactical HUD",
   "scripts": {
     "dev:backend": ".venv\\Scripts\\python.exe -m backend.aether.main",
-    "dev:integration": ".venv\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000",
+    "dev:integration": ".venv\\Scripts\\python.exe -m uvicorn backend.integration_server:app --host 127.0.0.1 --port 8000",
     "dev:web": "npm --prefix apps/web run dev",
     "dev": "node scripts/dev_runner.mjs",
     "build": "npm --prefix apps/web run build",

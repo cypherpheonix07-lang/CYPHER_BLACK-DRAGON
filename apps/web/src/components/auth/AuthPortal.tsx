@@ -8,8 +8,8 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { apiRequest, setStoredToken } from "../services/api";
-import { HudFrame } from "./HudFrame";
+import { apiRequest, setStoredToken } from "../../services/api";
+import { HUDFrame as HudFrame } from "../hud/HUDFrame";
 
 interface AuthPortalProps {
   mode: "login" | "locked";

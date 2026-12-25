@@ -17,7 +17,7 @@ import {
   Upload,
   Volume2,
 } from "lucide-react";
-import { HudFrame } from "../components/HudFrame";
+import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { ElevenLabsVoicePanel } from "../components/voice/ElevenLabsVoicePanel";
 import { apiRequest } from "../services/api";
 import { LazyAudioWaveform3D, LazyGestureLandmarkScene } from "../three";

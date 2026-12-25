@@ -92,6 +92,8 @@ class Settings(BaseSettings):
     github_token: str = Field(default="", alias="GITHUB_TOKEN")
 
     elevenlabs_api_key: str = Field(default="", alias="ELEVENLABS_API_KEY")
+    elevenlabs_agent_api_key: str = Field(default="", alias="ELEVENLABS_AGENT_API_KEY")
+    elevenlabs_agent_id: str = Field(default="", alias="ELEVENLABS_AGENT_ID")
     elevenlabs_voice_id: str = Field(default="", alias="ELEVENLABS_VOICE_ID")
     elevenlabs_model_id: str = Field(default="eleven_multilingual_v2", alias="ELEVENLABS_MODEL_ID")
     elevenlabs_base_url: str = Field(default="https://api.elevenlabs.io", alias="ELEVENLABS_BASE_URL")

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Send, Trash2 } from "lucide-react";
-import { HudFrame } from "../components/HudFrame";
+import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { apiRequest } from "../services/api";
 
 interface KnowledgeEntry {
