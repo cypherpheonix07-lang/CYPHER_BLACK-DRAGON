@@ -106,3 +106,18 @@ async def test_companion_microservice_pairing_isolation(test_settings: Settings)
             json={"tool_id": "lock_workstation", "confirmed": True},
         )
         assert deny_lock.status_code == 403
+
+
+def test_websocket_foreign_origin_rejected(test_settings: Settings) -> None:
+    """Cross-origin browser WebSocket upgrade MUST be rejected before accept()."""
+    from fastapi.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+
+    from services.aether_core.app import create_app
+
+    app = create_app(test_settings)
+    with TestClient(app) as tc:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with tc.websocket_connect("/ws/stream", headers={"Origin": "https://evil.example"}):
+                pass
+        assert exc_info.value.code == 4403

@@ -8,7 +8,7 @@
   margin: 0 auto;
   padding: 6px clamp(4px, 0.8vw, 12px) 16px;
   color: var(--os-text-primary);
-  font-family: "IBM Plex Sans", "Space Grotesk", system-ui, sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
 }
 
 .aether-cc-heading {
@@ -31,7 +31,7 @@
 
 .aether-cc-heading h1 {
   color: var(--os-text-primary);
-  font-family: "Space Grotesk", sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
   font-size: clamp(22px, 2vw, 32px);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -124,10 +124,10 @@
   letter-spacing: 0.12em;
 }
 
-/* 3-Column Balanced Desktop Grid */
+/* 3-Column Balanced Desktop Grid (§5.3: 360px rails @1920, 280px @1366) */
 .aether-cc-grid {
   display: grid;
-  grid-template-columns: minmax(238px, 0.78fr) minmax(440px, 1.85fr) minmax(248px, 0.82fr);
+  grid-template-columns: minmax(280px, 360px) minmax(440px, 1fr) minmax(280px, 360px);
   align-items: start;
   gap: 13px;
 }
@@ -140,15 +140,27 @@
   gap: 12px;
 }
 
-/* Precision-Engineered Panels */
+/* Precision-Engineered Panels — surface at 80% opacity, no backdrop-filter over WebGL canvas (§5.2) */
 .aether-cc-panel {
   position: relative;
   min-width: 0;
   border: 1px solid rgb(var(--os-border-rgb) / 0.24);
   background:
-    linear-gradient(135deg, rgb(var(--os-accent-rgb) / 0.03), transparent 40%),
-    linear-gradient(180deg, var(--os-bg-surface), color-mix(in srgb, var(--os-bg-canvas) 95%, var(--os-bg-surface)));
+    linear-gradient(135deg, rgb(var(--os-accent-rgb) / 0.025), transparent 42%),
+    color-mix(in srgb, var(--os-bg-surface) 80%, transparent);
   box-shadow: var(--os-panel-shadow);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.aether-cc-panel[data-gesture-highlighted="1"] {
+  border-color: rgb(var(--os-accent-rgb) / 0.78);
+  box-shadow: 0 0 0 1px rgb(var(--os-accent-rgb) / 0.32), var(--os-panel-shadow);
+}
+
+.aether-cc-panel[data-t2-focused="1"],
+[data-gesture-tier="T2"][data-t2-focused="1"] {
+  outline: 2px solid rgb(var(--os-warn-rgb));
+  outline-offset: 2px;
 }
 
 .aether-cc-panel::before {
@@ -584,7 +596,7 @@
   background: transparent;
   padding: 6px 8px;
   color: var(--os-text-primary);
-  font-family: "IBM Plex Sans", sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
   font-size: 13px;
   outline: none;
 }
@@ -669,12 +681,12 @@
 /* Responsive Breakpoints: 1920, 1600, 1366, laptop, tablet, mobile */
 @media (max-width: 1420px) {
   .aether-cc-grid {
-    grid-template-columns: minmax(218px, 0.76fr) minmax(400px, 1.68fr) minmax(226px, 0.78fr);
+    grid-template-columns: 280px minmax(400px, 1fr) 280px;
     gap: 10px;
   }
   .aether-cc-core-stage {
-    min-height: 410px;
-    height: clamp(390px, 46vh, 490px);
+    min-height: 390px;
+    height: clamp(360px, 46vh, 470px);
   }
 }
 

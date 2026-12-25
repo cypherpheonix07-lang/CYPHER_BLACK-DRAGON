@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Cpu,
   Database,
+  Hand,
   History,
   Lock,
   MessageSquare,
@@ -23,6 +24,11 @@ import {
 import type { ReactNode } from "react";
 import { ApprovalDecisionCard } from "../os/AffectAgentCards";
 import { OsSparkline } from "../os/OsCharts";
+import { CameraPreviewPip } from "../gesture/CameraPreviewPip";
+import { GestureReticle } from "../gesture/GestureReticle";
+import { useGesture } from "../../gesture/useGesture";
+import type { GestureEvent } from "../../gesture/protocol";
+import { useGestureStore } from "../../stores/gestureStore";
 import { cognitiveOsApi, type AgentListResponse, type OverviewResponse, type UsageSummaryResponse } from "../../services/cognitiveOsApi";
 import { apiRequest, getStoredToken } from "../../services/api";
 import type { WsConnectionStatus } from "../../services/realtime/connectionManager";
@@ -54,6 +60,15 @@ interface ConversationSummary {
   updated_at?: string;
 }
 
+const PRIMARY_HUB_ORDER: ModuleId[] = [
+  "command-centre",
+  "agents",
+  "approvals",
+  "tasks",
+  "schedules",
+  "usage",
+];
+
 function CollapsiblePanel({
   title,
   index,
@@ -61,6 +76,12 @@ function CollapsiblePanel({
   badgeTone = "neutral",
   action,
   defaultOpen = true,
+  targetId,
+  gestureTier = "T0",
+  openOverride,
+  onToggleOverride,
+  highlighted = false,
+  t2Focused = false,
   children,
 }: {
   title: string;
@@ -69,16 +90,30 @@ function CollapsiblePanel({
   badgeTone?: "neutral" | "ok" | "warn" | "crit";
   action?: ReactNode;
   defaultOpen?: boolean;
+  targetId?: string;
+  gestureTier?: "T0" | "T1" | "T2";
+  openOverride?: boolean;
+  onToggleOverride?: () => void;
+  highlighted?: boolean;
+  t2Focused?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const open = openOverride !== undefined ? openOverride : localOpen;
+  const toggle = onToggleOverride ?? (() => setLocalOpen((v) => !v));
 
   return (
-    <section className="aether-cc-panel">
+    <section
+      className="aether-cc-panel"
+      data-gesture-target={targetId}
+      data-gesture-tier={targetId ? gestureTier : undefined}
+      data-gesture-highlighted={highlighted ? "1" : "0"}
+      data-t2-focused={t2Focused ? "1" : "0"}
+    >
       <header className="aether-cc-panel-head">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggle}
           aria-expanded={open}
           className="aether-cc-panel-toggle aether-os-focus"
         >
@@ -215,12 +250,33 @@ export function CommandCentre({
   const [recentlyCompleted, setRecentlyCompleted] = useState(false);
   const [lastResponse, setLastResponse] = useState<{ text: string; provider: string; agent: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [executionMode, setExecutionMode] = useState<"LOCAL" | "CLOUD">("LOCAL");
+  const [interruptSeq, setInterruptSeq] = useState(0);
+  const [muteToggleSeq, setMuteToggleSeq] = useState(0);
+  const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({
+    "panel-conversations": true,
+    "panel-tasks": true,
+    "panel-commands": false,
+    "panel-activity": false,
+    "panel-hand-tracking": true,
+    "panel-models": true,
+    "panel-fleet": false,
+    "panel-resources": false,
+    "panel-economics": false,
+    "panel-schedules": false,
+  });
   const abortRef = useRef<boolean>(false);
+  const requestAbortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
   const completedTimerRef = useRef<number | null>(null);
   const voiceModeRef = useRef<"idle" | "listening" | "processing" | "speaking">("idle");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const speechStartMsRef = useRef<number>(0);
+
+  const togglePanelById = useCallback((id: string) => {
+    setPanelOpen((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
   const stopActiveAudio = () => {
     if (audioElRef.current) {
@@ -324,8 +380,18 @@ export function CommandCentre({
     }
   };
 
-  const handleCommand = async (prompt: string, attachmentName?: string) => {
-    const finalPrompt = attachmentName ? `${prompt} [Attachment: ${attachmentName}]` : prompt;
+  const handleCommand = async (prompt: string, attachmentName?: string, speechStartMs?: number) => {
+    let finalPrompt = attachmentName ? `${prompt} [Attachment: ${attachmentName}]` : prompt;
+    if (speechStartMs) {
+      const bound = gesture.bindVoiceTranscript(prompt, speechStartMs);
+      if (bound.isDeictic && bound.needsClarification) {
+        setError("Voice target unclear — point at a panel or specify what 'this' refers to.");
+        return;
+      }
+      if (bound.targetId) {
+        finalPrompt = `${finalPrompt} [Target context: ${bound.targetId}]`;
+      }
+    }
     if (!isAuthenticated) {
       setError("Backend session not connected. Connect an operator session to dispatch live AI commands.");
       return;
@@ -333,6 +399,9 @@ export function CommandCentre({
 
     const triggeredByVoice = voiceModeRef.current === "listening";
     abortRef.current = false;
+    requestAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    requestAbortRef.current = ctrl;
     setDispatching(true);
     setError(null);
     setVoiceMode("processing");
@@ -343,7 +412,7 @@ export function CommandCentre({
         { prompt: finalPrompt, model_identifier: "auto" },
         onLockedError
       );
-      if (abortRef.current) return;
+      if (abortRef.current || ctrl.signal.aborted) return;
       setLastResponse({
         text: res.content,
         provider: `${res.provider}/${res.model}`,
@@ -421,12 +490,69 @@ export function CommandCentre({
     }
   };
 
-  const handleStopGeneration = () => {
+  const handleStopGeneration = useCallback(() => {
     abortRef.current = true;
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
     setDispatching(false);
     setVoiceMode("idle");
     stopActiveAudio();
-  };
+    setInterruptSeq((k) => k + 1);
+  }, []);
+
+  const gestureStore = useGestureStore();
+  const gestureHandlers = useMemo(
+    () => ({
+      onActivateTarget: (targetId: string) => {
+        if (targetId in panelOpen) {
+          togglePanelById(targetId);
+        }
+      },
+      onInterruptSpeech: () => {
+        handleStopGeneration();
+      },
+      onSwipeNavigate: (direction: "left" | "right") => {
+        const curIdx = PRIMARY_HUB_ORDER.indexOf("command-centre");
+        const nextIdx =
+          direction === "right"
+            ? (curIdx + 1) % PRIMARY_HUB_ORDER.length
+            : (curIdx - 1 + PRIMARY_HUB_ORDER.length) % PRIMARY_HUB_ORDER.length;
+        onNavigate(PRIMARY_HUB_ORDER[nextIdx]);
+      },
+      onToggleMicMute: () => {
+        setMuteToggleSeq((k) => k + 1);
+      },
+      onFeedback: (kind: "up" | "down", targetId: string | null) => {
+        useGestureStore
+          .getState()
+          .setLastGesture(kind === "up" ? "THUMB_UP" : "THUMB_DOWN", `Feedback ${kind} (${targetId ?? "core"})`);
+      },
+    }),
+    [handleStopGeneration, onNavigate, panelOpen, togglePanelById]
+  );
+
+  const gesture = useGesture({
+    locked: coreState === "LOCKED",
+    handlers: gestureHandlers,
+  });
+
+  // Wire top-bar Gesture / Stop Camera events & Playwright E2E gesture injection event
+  useEffect(() => {
+    const onToggle = () => void gesture.toggleGesture();
+    const onStop = () => gesture.stopGesture("Stopped from header");
+    const onInject = (ev: Event) => {
+      const detail = (ev as CustomEvent<GestureEvent>).detail;
+      if (detail) gesture.injectGestureEvent(detail);
+    };
+    window.addEventListener("aether:toggle-gesture", onToggle);
+    window.addEventListener("aether:stop-gesture", onStop);
+    window.addEventListener("aether:inject-gesture", onInject);
+    return () => {
+      window.removeEventListener("aether:toggle-gesture", onToggle);
+      window.removeEventListener("aether:stop-gesture", onStop);
+      window.removeEventListener("aether:inject-gesture", onInject);
+    };
+  }, [gesture]);
 
   const resolvedCoreState = useMemo(
     () =>
@@ -524,8 +650,12 @@ export function CommandCentre({
         {/* LEFT INTELLIGENCE PANEL */}
         <aside className="aether-cc-col aether-cc-col-left" aria-label="Intelligence Panel">
           <CollapsiblePanel
-            title="CONVERSATIONS & HISTORY"
+            title="CONVERSATIONS"
             index="01"
+            targetId="panel-conversations"
+            openOverride={panelOpen["panel-conversations"]}
+            onToggleOverride={() => togglePanelById("panel-conversations")}
+            highlighted={gestureStore.highlightedTargetId === "panel-conversations"}
             badge={conversations.length > 0 ? `${conversations.length}` : "EMPTY"}
             action={
               <button
@@ -563,8 +693,12 @@ export function CommandCentre({
           </CollapsiblePanel>
 
           <CollapsiblePanel
-            title="RECENT TASKS & WORKFLOWS"
+            title="RECENT TASKS"
             index="02"
+            targetId="panel-tasks"
+            openOverride={panelOpen["panel-tasks"]}
+            onToggleOverride={() => togglePanelById("panel-tasks")}
+            highlighted={gestureStore.highlightedTargetId === "panel-tasks"}
             badge={`${runningCount} ACTIVE`}
             badgeTone={runningCount > 0 ? "ok" : "neutral"}
             action={
@@ -598,7 +732,11 @@ export function CommandCentre({
           <CollapsiblePanel
             title="SAVED COMMANDS"
             index="03"
-            defaultOpen={true}
+            targetId="panel-commands"
+            openOverride={panelOpen["panel-commands"]}
+            onToggleOverride={() => togglePanelById("panel-commands")}
+            highlighted={gestureStore.highlightedTargetId === "panel-commands"}
+            defaultOpen={false}
             action={
               <button type="button" className="aether-cc-link" onClick={() => onNavigate("memory")}>
                 MEMORY <ArrowRight className="h-3 w-3" />
@@ -623,6 +761,10 @@ export function CommandCentre({
           <CollapsiblePanel
             title="RECENT ACTIVITY"
             index="04"
+            targetId="panel-activity"
+            openOverride={panelOpen["panel-activity"]}
+            onToggleOverride={() => togglePanelById("panel-activity")}
+            highlighted={gestureStore.highlightedTargetId === "panel-activity"}
             defaultOpen={false}
           >
             <div className="space-y-2">
@@ -644,9 +786,13 @@ export function CommandCentre({
 
         {/* CENTRAL 3D AI CORE STAGE */}
         <main className="aether-cc-center">
+          <GestureReticle reticleRef={gesture.reticleRef} />
           <div className="aether-cc-core-stage" aria-label="AETHER interactive 3D AI core">
             <div className="aether-cc-stage-reticle" aria-hidden="true" />
-            <div className="aether-cc-stage-canvas">
+            <div
+              className="aether-cc-stage-canvas"
+              style={{ transform: `scale(${gestureStore.vizScale})`, transformOrigin: "center" }}
+            >
               <AetherScene
                 coreState={resolvedCoreState}
                 audioLevel={audioLevel}
@@ -657,6 +803,12 @@ export function CommandCentre({
                 className="h-full w-full"
               />
             </div>
+
+            <CameraPreviewPip
+              videoRef={gesture.videoRef}
+              overlayCanvasRef={gesture.overlayCanvasRef}
+              onStopCamera={() => gesture.stopGesture("Stopped from preview")}
+            />
 
             <SystemStatusHUD
               coreState={resolvedCoreState}
@@ -702,17 +854,23 @@ export function CommandCentre({
             {overview && overview.waiting_on_you.length > 0 ? (
               <div className="space-y-2">
                 {overview.waiting_on_you.slice(0, 3).map((item) => (
-                  <ApprovalDecisionCard
+                  <div
                     key={item.id}
-                    id={item.id}
-                    agentLabel={item.agent_slug.replace("_agent", "").toUpperCase()}
-                    title={item.title}
-                    timestamp={item.created_at}
-                    busy={busyId === item.id}
-                    onApprove={(id) => void handleDecision(id, true)}
-                    onDeny={(id) => void handleDecision(id, false)}
-                    onInspect={() => onNavigate("approvals")}
-                  />
+                    data-gesture-target={`approval-${item.id}`}
+                    data-gesture-tier="T2"
+                    data-t2-focused={gestureStore.t2FocusedTargetId === `approval-${item.id}` ? "1" : "0"}
+                  >
+                    <ApprovalDecisionCard
+                      id={item.id}
+                      agentLabel={item.agent_slug.replace("_agent", "").toUpperCase()}
+                      title={item.title}
+                      timestamp={item.created_at}
+                      busy={busyId === item.id}
+                      onApprove={(id) => void handleDecision(id, true)}
+                      onDeny={(id) => void handleDecision(id, false)}
+                      onInspect={() => onNavigate("approvals")}
+                    />
+                  </div>
                 ))}
               </div>
             ) : (
@@ -737,6 +895,15 @@ export function CommandCentre({
             voiceAvailable={Boolean(voiceCaps?.local_tts_available || browserSpeechReady)}
             voiceModeActive={voiceMode === "listening" || voiceMode === "speaking"}
             lastError={null}
+            executionMode={executionMode}
+            elevenLabsConfigured={Boolean(voiceCaps?.elevenlabs?.configured)}
+            boundTargetId={gestureStore.boundVoiceTargetId}
+            gestureStatusText={gestureStore.gestureModeEnabled ? gestureStore.lastGestureNote : "OFF"}
+            interruptSeq={interruptSeq}
+            muteToggleSeq={muteToggleSeq}
+            onSpeechStart={(ts) => {
+              speechStartMsRef.current = ts;
+            }}
             onSendCommand={handleCommand}
             onStopGeneration={handleStopGeneration}
             onVoiceModeChange={setVoiceMode}
@@ -749,8 +916,117 @@ export function CommandCentre({
         {/* RIGHT SYSTEM INTELLIGENCE PANEL */}
         <aside className="aether-cc-col aether-cc-col-right" aria-label="System Intelligence Panel">
           <CollapsiblePanel
-            title="MODEL & VOICE STATUS"
+            title="HAND TRACKING"
             index="06"
+            targetId="panel-hand-tracking"
+            openOverride={panelOpen["panel-hand-tracking"]}
+            onToggleOverride={() => togglePanelById("panel-hand-tracking")}
+            highlighted={gestureStore.highlightedTargetId === "panel-hand-tracking"}
+            badge={gestureStore.cameraLive ? "LIVE" : gestureStore.cameraStatus.replaceAll("_", " ").toUpperCase()}
+            badgeTone={gestureStore.cameraLive ? "warn" : gestureStore.cameraStatus === "error" ? "crit" : "neutral"}
+          >
+            <div className="space-y-2">
+              <StatusRow
+                label="CAMERA STATE"
+                status={gestureStore.cameraStatus.replaceAll("_", " ").toUpperCase()}
+                tone={gestureStore.cameraLive ? "warn" : gestureStore.cameraStatus === "error" ? "crit" : "neutral"}
+                detail={gestureStore.cameraError ?? "Local browser worker only — zero uploads"}
+              />
+              <StatusRow
+                label="CONFIDENCE"
+                status={gestureStore.handCount > 0 ? `${Math.round(gestureStore.confidence * 100)}%` : "UNAVAILABLE"}
+                tone={gestureStore.handCount > 0 ? "ok" : "neutral"}
+                detail={
+                  gestureStore.handCount > 0
+                    ? `${gestureStore.handedness ?? "Unknown"} · ${gestureStore.trackingFps} FPS · ${gestureStore.inferenceMs}ms`
+                    : "No hand in frame"
+                }
+              />
+              <StatusRow
+                label="LATENCY P95"
+                status={gestureStore.latencyP95Ms !== null ? `${gestureStore.latencyP95Ms}ms` : "UNAVAILABLE"}
+                tone="neutral"
+                detail={gestureStore.lowLight ? "Low light warning active" : "Target ≤120ms"}
+              />
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void gesture.toggleGesture()}
+                  className="aether-mono aether-os-focus inline-flex items-center gap-1 border px-2 py-1 text-[9px]"
+                  style={{
+                    borderColor: gestureStore.gestureModeEnabled
+                      ? "rgb(var(--os-crit-rgb) / 0.55)"
+                      : "rgb(var(--os-accent-rgb) / 0.45)",
+                    color: gestureStore.gestureModeEnabled
+                      ? "rgb(var(--os-crit-rgb))"
+                      : "rgb(var(--os-accent-rgb))",
+                  }}
+                >
+                  <Hand className="h-3 w-3" />
+                  <span>{gestureStore.gestureModeEnabled ? "STOP TRACKING" : "START GESTURE"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => gestureStore.setFlipHandedness(!gestureStore.flipHandedness)}
+                  className="aether-mono aether-os-focus border px-2 py-1 text-[9px]"
+                  style={{
+                    borderColor: "rgb(var(--os-border-rgb) / 0.3)",
+                    color: "var(--os-text-secondary)",
+                  }}
+                >
+                  FLIP L/R: {gestureStore.flipHandedness ? "ON" : "OFF"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExecutionMode((m) => (m === "LOCAL" ? "CLOUD" : "LOCAL"))}
+                  className="aether-mono aether-os-focus border px-2 py-1 text-[9px]"
+                  style={{
+                    borderColor: executionMode === "CLOUD" ? "rgb(var(--os-warn-rgb) / 0.55)" : "rgb(var(--os-border-rgb) / 0.3)",
+                    color: executionMode === "CLOUD" ? "rgb(var(--os-warn-rgb))" : "var(--os-text-secondary)",
+                  }}
+                >
+                  MODE: {executionMode}
+                </button>
+              </div>
+              {import.meta.env.DEV && (
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (gestureStore.recordingFixture) {
+                        const json = gesture.exportRecordedFixture();
+                        gestureStore.setRecordingFixture(false);
+                        const blob = new Blob([json], { type: "application/json" });
+                        const a = document.createElement("a");
+                        a.href = URL.createObjectURL(blob);
+                        a.download = "aether_gesture_fixture.json";
+                        a.click();
+                      } else {
+                        gestureStore.setRecordingFixture(true);
+                      }
+                    }}
+                    className="aether-mono aether-os-focus border px-2 py-0.5 text-[8px]"
+                    style={{
+                      borderColor: gestureStore.recordingFixture
+                        ? "rgb(var(--os-warn-rgb) / 0.65)"
+                        : "rgb(var(--os-border-rgb) / 0.25)",
+                      color: gestureStore.recordingFixture ? "rgb(var(--os-warn-rgb))" : "var(--os-text-muted)",
+                    }}
+                  >
+                    {gestureStore.recordingFixture ? "SAVE FIXTURE JSON" : "RECORD FIXTURE (DEV)"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </CollapsiblePanel>
+
+          <CollapsiblePanel
+            title="MODEL & VOICE"
+            index="07"
+            targetId="panel-models"
+            openOverride={panelOpen["panel-models"]}
+            onToggleOverride={() => togglePanelById("panel-models")}
+            highlighted={gestureStore.highlightedTargetId === "panel-models"}
             badge={activeProvider ? "LINKED" : isAuthenticated ? "STANDBY" : "OFFLINE"}
             badgeTone={activeProvider ? "ok" : isAuthenticated ? "warn" : "neutral"}
             action={
@@ -798,8 +1074,13 @@ export function CommandCentre({
           </CollapsiblePanel>
 
           <CollapsiblePanel
-            title="SPECIALIST FLEET"
-            index="07"
+            title="AGENT FLEET"
+            index="08"
+            targetId="panel-fleet"
+            openOverride={panelOpen["panel-fleet"]}
+            onToggleOverride={() => togglePanelById("panel-fleet")}
+            highlighted={gestureStore.highlightedTargetId === "panel-fleet"}
+            defaultOpen={false}
             badge={`${specialists.length || 0} NODES`}
             action={
               <button type="button" className="aether-cc-link" onClick={() => onNavigate("agents")}>
@@ -825,27 +1106,32 @@ export function CommandCentre({
 
           <CollapsiblePanel
             title="SYSTEM RESOURCES"
-            index="08"
-            badge={telemetry ? "PSUTIL" : "NO FEED"}
+            index="09"
+            targetId="panel-resources"
+            openOverride={panelOpen["panel-resources"]}
+            onToggleOverride={() => togglePanelById("panel-resources")}
+            highlighted={gestureStore.highlightedTargetId === "panel-resources"}
+            defaultOpen={false}
+            badge={telemetry ? "PSUTIL" : "UNAVAILABLE"}
             badgeTone={telemetry ? "ok" : "neutral"}
           >
             <div className="space-y-3">
               <MetricBar
                 label="PROCESSOR"
                 percent={cpu}
-                value={cpu === null ? "N/A" : `${Math.round(cpu)}%`}
+                value={cpu === null ? "UNAVAILABLE" : `${Math.round(cpu)}%`}
                 detail={telemetry ? `${telemetry.cpu.core_count} logical cores` : "Waiting for local companion"}
               />
               <MetricBar
                 label="MEMORY MATRIX"
                 percent={memory}
-                value={memory === null ? "N/A" : `${Math.round(memory)}%`}
+                value={memory === null ? "UNAVAILABLE" : `${Math.round(memory)}%`}
                 detail={telemetry ? `${telemetry.memory.used_gb.toFixed(1)} / ${telemetry.memory.total_gb.toFixed(1)} GB` : "No host memory sample"}
               />
               <MetricBar
                 label="PRIMARY STORAGE"
                 percent={disk?.percent ?? null}
-                value={disk ? `${Math.round(disk.percent)}%` : "N/A"}
+                value={disk ? `${Math.round(disk.percent)}%` : "UNAVAILABLE"}
                 detail={disk ? `${disk.mountpoint} · ${disk.free_gb.toFixed(1)} GB free` : "Drive telemetry unavailable"}
               />
               <div className="aether-cc-net-pair">
@@ -869,9 +1155,13 @@ export function CommandCentre({
 
           <CollapsiblePanel
             title="MODEL ECONOMICS"
-            index="09"
-            badge={usage ? "MEASURED" : "SYNCING"}
-            defaultOpen={true}
+            index="10"
+            targetId="panel-economics"
+            openOverride={panelOpen["panel-economics"]}
+            onToggleOverride={() => togglePanelById("panel-economics")}
+            highlighted={gestureStore.highlightedTargetId === "panel-economics"}
+            badge={usage ? "MEASURED" : "UNAVAILABLE"}
+            defaultOpen={false}
             action={
               <button type="button" className="aether-cc-link" onClick={() => onNavigate("usage")}>
                 LEDGER <ArrowRight className="h-3 w-3" />
@@ -895,7 +1185,11 @@ export function CommandCentre({
 
           <CollapsiblePanel
             title="SCHEDULED OPERATIONS"
-            index="10"
+            index="11"
+            targetId="panel-schedules"
+            openOverride={panelOpen["panel-schedules"]}
+            onToggleOverride={() => togglePanelById("panel-schedules")}
+            highlighted={gestureStore.highlightedTargetId === "panel-schedules"}
             defaultOpen={false}
             action={
               <button type="button" className="aether-cc-link" onClick={() => onNavigate("schedules")}>

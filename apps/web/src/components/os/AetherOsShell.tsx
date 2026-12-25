@@ -3,8 +3,11 @@ import {
   Activity,
   Bot,
   CalendarClock,
+  Camera,
+  CameraOff,
   CheckSquare,
   Command,
+  Hand,
   LayoutDashboard,
   Lock,
   LogIn,
@@ -25,6 +28,8 @@ import {
   type AetherPaletteId,
 } from "../../stores/aetherThemeStore";
 import type { WsConnectionStatus } from "../../services/realtime/connectionManager";
+import { cameraManager } from "../../gesture/cameraManager";
+import { useGestureStore } from "../../stores/gestureStore";
 import type { ModuleId, ProviderHealthSnapshot, SentinelState, UserProfileInfo } from "../../types/aether";
 
 export type OsPrimaryTab =
@@ -80,6 +85,9 @@ export function AetherOsShell({
   children: React.ReactNode;
 }) {
   const { palette, setPalette, toggleLightMode } = useAetherThemeStore();
+  const cameraLive = useGestureStore((s) => s.cameraLive);
+  const cameraStatus = useGestureStore((s) => s.cameraStatus);
+  const gestureModeEnabled = useGestureStore((s) => s.gestureModeEnabled);
   const [now, setNow] = useState(() => new Date());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -98,7 +106,7 @@ export function AetherOsShell({
     .toUpperCase();
 
   const isPrimary = PRIMARY_TABS.some((t) => t.id === activeModule);
-  const darkPalettes: AetherPaletteId[] = ["cyan", "titanium", "obsidian", "ember"];
+  const darkPalettes: AetherPaletteId[] = ["holo", "cyan", "titanium", "obsidian", "ember"];
   const connectedProvider = providerHealth.find((p) => p.state === "connected");
   const voiceSupported =
     typeof window !== "undefined" &&
@@ -204,8 +212,8 @@ export function AetherOsShell({
               </span>
             )}
 
-            {/* Execution Mode + Model + Voice micro-pills */}
-            <div className="aether-mono hidden items-center gap-1.5 2xl:flex">
+            {/* Execution Mode + Model + Voice micro-pills moved to Command Centre & footer so 6-hub nav always has breathing room */}
+            <div className="aether-mono hidden">
               <span
                 className="border px-1.5 py-1 text-[9px] tracking-[0.1em]"
                 style={{
@@ -226,6 +234,55 @@ export function AetherOsShell({
                 {voiceSupported ? "VOICE" : "NO MIC"}
               </span>
             </div>
+
+            {/* Persistent Camera Privacy Chip — NEVER collapses below 1440px (v2 §5.3) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (cameraLive || gestureModeEnabled) {
+                  cameraManager.forceShutdown("suspended");
+                  window.dispatchEvent(new CustomEvent("aether:stop-gesture"));
+                } else {
+                  if (activeModule !== "command-centre") onNavigate("command-centre");
+                  window.setTimeout(() => window.dispatchEvent(new CustomEvent("aether:toggle-gesture")), 60);
+                }
+              }}
+              title={
+                cameraLive
+                  ? "CAMERA LIVE — Click to stop immediately (Ctrl+Shift+G)"
+                  : `Gesture control: ${cameraStatus.replaceAll("_", " ")}`
+              }
+              aria-label={cameraLive ? "Stop live camera immediately" : "Toggle gesture mode"}
+              aria-pressed={gestureModeEnabled || cameraLive}
+              data-testid="camera-live-chip"
+              className="aether-mono aether-os-focus inline-flex min-h-[34px] shrink-0 items-center gap-1.5 border px-2 py-1 text-[9px] tracking-[0.1em]"
+              style={{
+                borderColor: cameraLive
+                  ? "rgb(var(--os-warn-rgb) / 0.72)"
+                  : gestureModeEnabled
+                    ? "rgb(var(--os-accent-rgb) / 0.6)"
+                    : "rgb(var(--os-border-rgb) / 0.28)",
+                backgroundColor: cameraLive
+                  ? "rgb(var(--os-warn-rgb) / 0.14)"
+                  : "var(--os-bg-surface)",
+                color: cameraLive
+                  ? "rgb(var(--os-warn-rgb))"
+                  : gestureModeEnabled
+                    ? "rgb(var(--os-accent-rgb))"
+                    : "var(--os-text-secondary)",
+              }}
+            >
+              {cameraLive ? (
+                <Camera className="h-3.5 w-3.5" />
+              ) : gestureModeEnabled ? (
+                <Hand className="h-3.5 w-3.5" />
+              ) : (
+                <CameraOff className="h-3.5 w-3.5" />
+              )}
+              <span className="whitespace-nowrap">
+                {cameraLive ? "CAMERA LIVE" : gestureModeEnabled ? "GESTURE ON" : "GESTURE"}
+              </span>
+            </button>
 
             {onReplayWelcome && (
               <button
@@ -256,12 +313,12 @@ export function AetherOsShell({
             >
               <Command className="h-3.5 w-3.5" style={{ color: "rgb(var(--os-accent-rgb))" }} />
               <span className="hidden sm:inline">WORKSPACES</span>
-              <kbd className="hidden text-[9px] opacity-65 2xl:inline">Ctrl+K</kbd>
+              <kbd className="hidden text-[9px] opacity-65 min-[1880px]:inline">Ctrl+K</kbd>
             </button>
 
             {/* Palette Switcher — shown at 2xl+ so 1280-1440px laptops never crowd primary nav */}
             <div
-              className="hidden items-center gap-0.5 border px-1.5 py-1 2xl:flex"
+              className="hidden items-center gap-0.5 border px-1 py-1 2xl:flex"
               style={{
                 borderColor: "rgb(var(--os-border-rgb) / 0.22)",
                 backgroundColor: "var(--os-bg-surface)",
@@ -278,7 +335,7 @@ export function AetherOsShell({
                     type="button"
                     onClick={() => setPalette(pid)}
                     aria-pressed={selected}
-                    className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px]"
+                    className="aether-mono aether-os-focus inline-flex items-center gap-1 px-1 py-0.5 text-[8.5px]"
                     style={{
                       backgroundColor: selected ? "rgb(var(--os-accent-rgb) / 0.2)" : "transparent",
                       color: selected ? "var(--os-text-primary)" : "var(--os-text-muted)",
@@ -307,7 +364,7 @@ export function AetherOsShell({
             </div>
 
             {/* Live Clock */}
-            <div className="aether-mono hidden text-right leading-tight 2xl:block">
+            <div className="aether-mono hidden text-right leading-tight min-[1720px]:block">
               <div className="text-xs font-semibold" style={{ color: "var(--os-text-primary)" }}>
                 {timeStr}
               </div>
@@ -334,7 +391,10 @@ export function AetherOsShell({
               <>
                 <button
                   type="button"
-                  onClick={onLockNow}
+                  onClick={() => {
+                    cameraManager.forceShutdown("suspended");
+                    onLockNow();
+                  }}
                   title={`Sentinel: ${sentinel?.state ?? "ACTIVE"} (Lock Session)`}
                   aria-label="Lock session"
                   className="aether-os-focus flex min-h-[34px] min-w-[34px] items-center justify-center border"

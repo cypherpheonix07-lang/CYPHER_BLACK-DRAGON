@@ -92,10 +92,10 @@ export function SystemStatusHUD({
             onClick={onReplayWelcome}
             title="Replay welcome sequence"
             aria-label="Replay welcome sequence"
-            className="aether-mono aether-os-focus inline-flex items-center gap-1 border px-2 py-1 text-[9px] tracking-[0.14em] transition hover:border-[#00E5FF]/70 hover:text-[#00E5FF]"
+            className="aether-mono aether-os-focus inline-flex items-center gap-1 border px-2 py-1 text-[9px] tracking-[0.14em] transition hover:opacity-100"
             style={{
               borderColor: "rgb(var(--os-border-rgb) / 0.28)",
-              backgroundColor: "rgb(3 6 10 / 0.78)",
+              backgroundColor: "color-mix(in srgb, var(--os-bg-surface) 82%, transparent)",
               color: "var(--os-text-secondary)",
             }}
           >
@@ -174,10 +174,10 @@ export function SystemStatusHUD({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className="aether-mono aether-os-focus inline-flex items-center gap-1.5 border px-2.5 py-1 text-[9px] tracking-[0.14em] transition hover:border-[#00E5FF]/65 hover:text-[#00E5FF]"
+                className="aether-mono aether-os-focus inline-flex items-center gap-1.5 border px-2.5 py-1 text-[9px] tracking-[0.14em] transition hover:opacity-100"
                 style={{
                   borderColor: "rgb(var(--os-border-rgb) / 0.28)",
-                  backgroundColor: "rgb(6 11 18 / 0.84)",
+                  backgroundColor: "color-mix(in srgb, var(--os-bg-surface) 84%, transparent)",
                   color: "var(--os-text-secondary)",
                 }}
               >

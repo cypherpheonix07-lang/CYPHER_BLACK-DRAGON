@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
 export interface NeuralNodeInfo {
   slug: string;
@@ -18,7 +19,19 @@ interface NeuralNetworkSceneProps {
   performanceMode?: boolean;
 }
 
-function NeuralMesh({ providers }: { providers: NeuralNodeInfo[] }) {
+function NeuralMesh({
+  providers,
+  accent,
+  ai,
+  ok,
+  muted,
+}: {
+  providers: NeuralNodeInfo[];
+  accent: string;
+  ai: string;
+  ok: string;
+  muted: string;
+}) {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
@@ -33,7 +46,7 @@ function NeuralMesh({ providers }: { providers: NeuralNodeInfo[] }) {
     <group ref={groupRef}>
       <mesh>
         <icosahedronGeometry args={[0.42, 1]} />
-        <meshStandardMaterial color="#D99A57" wireframe emissive="#00E5FF" emissiveIntensity={0.5} />
+        <meshStandardMaterial color={ai} wireframe emissive={ai} emissiveIntensity={0.5} />
       </mesh>
       {nodes.map((node, idx) => {
         const angle = (idx / nodes.length) * Math.PI * 2;
@@ -42,7 +55,7 @@ function NeuralMesh({ providers }: { providers: NeuralNodeInfo[] }) {
         const y = Math.sin(angle * 2) * 0.35;
         const z = Math.sin(angle) * r;
         const ready = node.health_status === "ready" || node.health_status === "configured";
-        const color = node.is_active ? "#96B882" : ready ? "#00E5FF" : "#71675B";
+        const color = node.is_active ? ok : ready ? accent : muted;
         return (
           <group key={node.slug}>
             <mesh position={[x, y, z]}>
@@ -66,6 +79,7 @@ export function NeuralNetworkScene({
   qualityOverride = "AUTO",
   performanceMode = false,
 }: NeuralNetworkSceneProps) {
+  const theme = useThemeColors();
   return (
     <AdaptiveCanvas
       title="NEURAL PROVIDER & AGENT MESH"
@@ -73,14 +87,15 @@ export function NeuralNetworkScene({
       cameraPosition={[0, 0.8, 4.1]}
       qualityOverride={qualityOverride}
       performanceMode={performanceMode}
+      accentColor={theme.ai}
       fallbackContent={
-        <div className="font-mono-tech text-[11px] text-[#00E5FF]">
+        <div className="font-mono-tech text-[11px]" style={{ color: theme.accent }}>
           {activeAgent} · {providers.length} PROVIDERS
         </div>
       }
     >
-      <EnvironmentLighting />
-      <NeuralMesh providers={providers} />
+      <EnvironmentLighting primaryColor={theme.ai} />
+      <NeuralMesh providers={providers} accent={theme.accent} ai={theme.ai} ok={theme.ok} muted={theme.textMuted} />
     </AdaptiveCanvas>
   );
 }

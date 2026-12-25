@@ -4,13 +4,26 @@ import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
-function SentinelPerimeter({ stateName, remainingGrace }: { stateName: string; remainingGrace: number }) {
+function SentinelPerimeter({
+  stateName,
+  remainingGrace,
+  accent,
+  warn,
+  crit,
+}: {
+  stateName: string;
+  remainingGrace: number;
+  accent: string;
+  warn: string;
+  crit: string;
+}) {
   const sweepRef = useRef<THREE.Mesh>(null);
   const shieldRef = useRef<THREE.Mesh>(null);
 
   const isAlert = stateName === "GRACE_PERIOD" || stateName === "LOCKED" || stateName === "UNKNOWN_FACE" || stateName === "SECURITY_ALERT";
-  const color = stateName === "LOCKED" || stateName === "SECURITY_ALERT" ? "#FF2A2A" : isAlert ? "#FFB020" : "#00E5FF";
+  const color = stateName === "LOCKED" || stateName === "SECURITY_ALERT" ? crit : isAlert ? warn : accent;
 
   useFrame((_, delta) => {
     if (sweepRef.current) sweepRef.current.rotation.z -= delta * (isAlert ? 2.4 : 0.85);
@@ -48,6 +61,8 @@ export function SecurityVisualization({
   qualityOverride?: QualityTier | "AUTO";
   performanceMode?: boolean;
 }) {
+  const theme = useThemeColors();
+  const primary = sentinelState === "LOCKED" ? theme.crit : theme.accent;
   return (
     <AdaptiveCanvas
       title="SENTINEL PERIMETER 3D"
@@ -55,11 +70,11 @@ export function SecurityVisualization({
       cameraPosition={[0, 1.4, 3.6]}
       qualityOverride={qualityOverride}
       performanceMode={performanceMode}
-      accentColor={sentinelState === "LOCKED" ? "#FF2A2A" : "#00E5FF"}
-      fallbackContent={<span className="font-mono-tech text-xs text-[#00E5FF]">{sentinelState}</span>}
+      accentColor={primary}
+      fallbackContent={<span className="font-mono-tech text-xs" style={{ color: primary }}>{sentinelState}</span>}
     >
-      <EnvironmentLighting primaryColor={sentinelState === "LOCKED" ? "#FF2A2A" : "#00E5FF"} />
-      <SentinelPerimeter stateName={sentinelState} remainingGrace={remainingGrace} />
+      <EnvironmentLighting primaryColor={primary} />
+      <SentinelPerimeter stateName={sentinelState} remainingGrace={remainingGrace} accent={theme.accent} warn={theme.warn} crit={theme.crit} />
     </AdaptiveCanvas>
   );
 }

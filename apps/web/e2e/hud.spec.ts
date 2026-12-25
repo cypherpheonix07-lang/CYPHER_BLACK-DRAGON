@@ -233,7 +233,7 @@ test.describe("AETHER Cognitive OS E2E", () => {
 
     await toggle.click();
     const darkTheme = await page.evaluate(() => document.documentElement.dataset.aetherTheme);
-    expect(darkTheme).toBe("cyan");
+    expect(darkTheme).toBe("holo");
   });
 
   test("navigates primary 6 hubs, Command Palette, Dark/Light theme, and Agents chat handoff", async ({ page }) => {
@@ -276,6 +276,65 @@ test.describe("AETHER Cognitive OS E2E", () => {
     await page.getByRole("button", { name: /^AGENTS/i }).first().click();
     await page.getByRole("button", { name: /OPEN CHAT/i }).click();
     await expect(page.getByText("CONVERSATION LOGS")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("supports injected gesture point+pinch on T0 panel and enforces T2 focus-only boundary", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await installCognitiveOsMocks(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+
+    const panel = page.locator('[data-gesture-target="panel-commands"]');
+    await expect(panel).toBeVisible();
+
+    const toggleBtn = panel.getByRole("button").first();
+    await expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+
+    // Inject validated T0 PINCH start -> must open/toggle panel
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent("aether:inject-gesture", {
+          detail: {
+            type: "gesture.detected",
+            gesture: "PINCH",
+            phase: "start",
+            confidence: 0.94,
+            handedness: "Right",
+            position: { x: 0.15, y: 0.45 },
+            targetId: "panel-commands",
+            timestamp: performance.now(),
+          },
+        }),
+      );
+    });
+    await expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+
+    // Inject validated T2 PINCH on approval card -> focus-only (amber outline), approval remains pending
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent("aether:inject-gesture", {
+          detail: {
+            type: "gesture.detected",
+            gesture: "PINCH",
+            phase: "start",
+            confidence: 0.96,
+            handedness: "Right",
+            position: { x: 0.5, y: 0.7 },
+            targetId: "approval-t1",
+            timestamp: performance.now(),
+          },
+        }),
+      );
+    });
+    await expect(page.locator('[data-gesture-target="approval-t1"]')).toHaveAttribute("data-t2-focused", "1");
+    await expect(page.getByText("Modify gateway")).toBeVisible();
+
+    // Camera privacy chip is visible and does not collapse
+    await expect(page.getByTestId("camera-live-chip")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

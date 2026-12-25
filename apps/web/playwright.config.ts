@@ -11,11 +11,25 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "chrome-desktop",
+      name: "chrome-1920x1080",
       use: {
         ...devices["Desktop Chrome"],
         channel: "chrome",
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1920, height: 1080 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
+      },
+    },
+    {
+      name: "chrome-1366x768",
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1366, height: 768 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
       },
     },
     {
@@ -31,9 +45,9 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         channel: "chrome",
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1366, height: 768 },
         launchOptions: {
-          args: ["--disable-webgl", "--disable-3d-apis"],
+          args: ["--disable-webgl", "--disable-3d-apis", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
         },
       },
     },

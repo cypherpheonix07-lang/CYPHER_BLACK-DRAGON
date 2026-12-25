@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
 const BONE_PAIRS: Array<[number, number]> = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -10,7 +11,17 @@ const BONE_PAIRS: Array<[number, number]> = [
   [0, 17], [17, 18], [18, 19], [19, 20],
 ];
 
-function HandSkeleton({ landmarks }: { landmarks: number[][] }) {
+function HandSkeleton({
+  landmarks,
+  accent,
+  warn,
+  border,
+}: {
+  landmarks: number[][];
+  accent: string;
+  warn: string;
+  border: string;
+}) {
   const pts = landmarks.map(([x, y, z = 0]) => new THREE.Vector3((x - 0.5) * 3.6, -(y - 0.5) * 3.0, -z * 2.5));
 
   return (
@@ -19,8 +30,8 @@ function HandSkeleton({ landmarks }: { landmarks: number[][] }) {
         <mesh key={idx} position={p}>
           <sphereGeometry args={[idx === 0 ? 0.085 : idx % 4 === 0 ? 0.068 : 0.048, 12, 12]} />
           <meshStandardMaterial
-            color={idx % 4 === 0 && idx > 0 ? "#FFB020" : "#00E5FF"}
-            emissive={idx % 4 === 0 && idx > 0 ? "#FF5500" : "#00E5FF"}
+            color={idx % 4 === 0 && idx > 0 ? warn : accent}
+            emissive={idx % 4 === 0 && idx > 0 ? warn : accent}
             emissiveIntensity={0.5}
           />
         </mesh>
@@ -36,7 +47,7 @@ function HandSkeleton({ landmarks }: { landmarks: number[][] }) {
         return (
           <mesh key={`b-${idx}`} position={mid} quaternion={quat}>
             <cylinderGeometry args={[0.018, 0.018, len, 8]} />
-            <meshStandardMaterial color="#00AFCB" metalness={0.6} roughness={0.3} />
+            <meshStandardMaterial color={border} metalness={0.6} roughness={0.3} />
           </mesh>
         );
       })}
@@ -50,25 +61,27 @@ interface GestureLandmarkSceneProps {
 }
 
 export function GestureLandmarkScene({ landmarks, performanceMode = false }: GestureLandmarkSceneProps) {
+  const theme = useThemeColors();
   return (
     <AdaptiveCanvas
       title="3D HAND LANDMARK STAGE"
       heightClass="h-[220px]"
       cameraPosition={[0, 0, 3.8]}
       performanceMode={performanceMode}
+      accentColor={theme.accent}
       fallbackContent={
-        <span className="font-mono-tech text-[10px] text-[#8DA6B8]">
+        <span className="font-mono-tech text-[10px]" style={{ color: theme.textSecondary }}>
           {landmarks ? "21 LANDMARKS TRACKED" : "AWAITING HAND TRACKING DATA"}
         </span>
       }
     >
-      <EnvironmentLighting />
+      <EnvironmentLighting primaryColor={theme.accent} />
       {landmarks && landmarks.length === 21 ? (
-        <HandSkeleton landmarks={landmarks} />
+        <HandSkeleton landmarks={landmarks} accent={theme.accent} warn={theme.warn} border={theme.border} />
       ) : (
         <mesh rotation={[0.4, 0.4, 0]}>
           <octahedronGeometry args={[0.6, 0]} />
-          <meshStandardMaterial color="#00E5FF" wireframe opacity={0.4} transparent />
+          <meshStandardMaterial color={theme.accent} wireframe opacity={0.4} transparent />
         </mesh>
       )}
     </AdaptiveCanvas>

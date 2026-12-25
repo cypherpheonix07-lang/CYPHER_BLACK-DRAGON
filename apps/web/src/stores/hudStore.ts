@@ -41,10 +41,10 @@ export interface RgbTriplet {
 }
 
 export const AI_RGB_PRESETS: Record<Exclude<AiRgbMode, "CYCLE" | "CUSTOM">, RgbTriplet> = {
-  IDLE: { r: 0, g: 229, b: 255 },
-  LISTENING: { r: 0, g: 255, b: 136 },
-  THINKING: { r: 185, g: 70, b: 255 },
-  ALERT: { r: 255, g: 48, b: 64 },
+  IDLE: { r: 63, g: 216, b: 255 },
+  LISTENING: { r: 63, g: 216, b: 255 },
+  THINKING: { r: 162, g: 123, b: 255 },
+  ALERT: { r: 255, g: 71, b: 102 },
 };
 
 function rgbToHex({ r, g, b }: RgbTriplet): string {
@@ -146,7 +146,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   actionPhase: "IDLE",
   actionDetail: "",
   clock24h: false,
-  accentColor: "#00E5FF",
+  accentColor: "#3FD8FF",
   aiRgbMode: "IDLE",
   rgbTarget: AI_RGB_PRESETS.IDLE,
   rgbSpeed: 0.65,
@@ -223,7 +223,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
       return {
         aiRgbMode: nextCycle ? "CYCLE" : "IDLE",
         rgbTarget: nextCycle ? state.rgbTarget : AI_RGB_PRESETS.IDLE,
-        accentColor: nextCycle ? state.accentColor : "#00E5FF",
+        accentColor: nextCycle ? state.accentColor : "#3FD8FF",
         rgbSpeed: nextCycle ? 1.8 : 0.65,
       };
     }),

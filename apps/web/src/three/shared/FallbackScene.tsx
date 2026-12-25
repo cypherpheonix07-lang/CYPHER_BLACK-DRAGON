@@ -17,7 +17,11 @@ export function FallbackScene({
     <div
       role="region"
       aria-label={title}
-      className="relative flex min-h-[220px] w-full flex-col items-center justify-center overflow-hidden rounded border border-[#00E5FF]/25 bg-[#090807]/90 p-4 text-center"
+      className="relative flex min-h-[220px] w-full flex-col items-center justify-center overflow-hidden rounded border p-4 text-center"
+      style={{
+        borderColor: "rgb(var(--os-border-rgb) / 0.28)",
+        backgroundColor: "color-mix(in srgb, var(--os-bg-surface) 92%, transparent)",
+      }}
     >
       <div
         aria-hidden="true"

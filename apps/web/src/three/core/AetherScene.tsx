@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { AETHER_TOKENS, type QualityTier } from "../../styles/tokens";
 import { detectGraphicsCapabilities, resolveQualityTier } from "../gpuDetect";
 import { ModelLoadingBoundary } from "../shared/ModelLoadingBoundary";
+import { useThemeColors } from "../shared/useThemeColors";
 import { AetherCore } from "./AetherCore";
 import { CoreLighting } from "./CoreLighting";
 import { EnergyPulse } from "./EnergyPulse";
@@ -94,9 +95,9 @@ function SceneRig({
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur
-            luminanceThreshold={0.72}
-            intensity={profile.bloomIntensity * 0.55}
-            radius={0.6}
+            luminanceThreshold={1}
+            intensity={profile.bloomIntensity * 0.6}
+            radius={0.55}
           />
         </EffectComposer>
       )}
@@ -182,8 +183,11 @@ function HolographicFallbackCore({
             <button
               type="button"
               onClick={onRetry3D}
-              className="aether-os-focus border px-1.5 py-0.5 text-[8px] text-[#00E5FF] hover:border-[#00E5FF]"
-              style={{ borderColor: "rgb(0 229 255 / 0.35)" }}
+              className="aether-os-focus border px-1.5 py-0.5 text-[8px] transition hover:opacity-100"
+              style={{
+                borderColor: "rgb(var(--os-accent-rgb) / 0.45)",
+                color: "rgb(var(--os-accent-rgb))",
+              }}
             >
               RETRY 3D
             </button>
@@ -242,7 +246,21 @@ export function AetherScene({
     };
   }, []);
 
-  const profile = CORE_STATE_PROFILES[coreState] ?? CORE_STATE_PROFILES.IDLE;
+  const theme = useThemeColors();
+  const baseProfile = CORE_STATE_PROFILES[coreState] ?? CORE_STATE_PROFILES.IDLE;
+  const profile: CoreStateProfile =
+    baseProfile.state === "PROCESSING" ||
+    baseProfile.state === "THINKING" ||
+    baseProfile.state === "SPEAKING" ||
+    baseProfile.state === "EXECUTING"
+      ? { ...baseProfile, primaryHex: theme.ai, accentHex: theme.textPrimary, secondaryHex: theme.elevated }
+      : baseProfile.state === "COMPLETED"
+        ? { ...baseProfile, primaryHex: theme.ok, accentHex: theme.textPrimary, secondaryHex: theme.elevated }
+        : baseProfile.state === "ERROR"
+          ? { ...baseProfile, primaryHex: theme.crit, accentHex: theme.textPrimary, secondaryHex: theme.elevated }
+          : baseProfile.state === "OFFLINE"
+            ? { ...baseProfile, primaryHex: theme.textMuted, accentHex: theme.textSecondary, secondaryHex: theme.surface }
+            : { ...baseProfile, primaryHex: theme.accent, accentHex: theme.textPrimary, secondaryHex: theme.elevated };
   const tier = resolveQualityTier(caps, qualityOverride, performanceMode || reducedMotion);
   const motionEnabled = !reducedMotion && !performanceMode && pageVisible;
 
@@ -294,6 +312,7 @@ export function AetherScene({
     >
       <ModelLoadingBoundary fallbackTitle="AETHER CORE" accentColor={profile.primaryHex}>
         <Canvas
+          flat
           dpr={budget.dpr}
           camera={{ position: [0, 0, 4.9], fov: 42 }}
           frameloop={pageVisible ? "always" : "demand"}
@@ -301,8 +320,6 @@ export function AetherScene({
             antialias: tier !== "LOW",
             alpha: true,
             powerPreference: "high-performance",
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.05,
           }}
           onCreated={({ gl }) => {
             canvasCleanupRef.current?.();

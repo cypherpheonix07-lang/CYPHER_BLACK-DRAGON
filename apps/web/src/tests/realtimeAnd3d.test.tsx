@@ -216,9 +216,13 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
 
   it("keeps laptop camera off by default, stops cleanly, and handles denied permissions", async () => {
     const stopTrack = vi.fn();
+    const fakeVideoTrack = { readyState: "live", stop: stopTrack, addEventListener: vi.fn() };
     const getUserMedia = vi
       .fn()
-      .mockResolvedValueOnce({ getTracks: () => [{ stop: stopTrack }] })
+      .mockResolvedValueOnce({
+        getVideoTracks: () => [fakeVideoTrack],
+        getTracks: () => [fakeVideoTrack],
+      })
       .mockRejectedValueOnce(new Error("PermissionDeniedError"));
 
     vi.stubGlobal("navigator", {
@@ -344,6 +348,8 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     await waitFor(() => expect(screen.getByText(/CIPHER/)).toBeTruthy());
     expect(screen.getByText("OPERATOR APPROVAL QUEUE")).toBeTruthy();
     expect(screen.getByText("MODEL ECONOMICS")).toBeTruthy();
+    // MODEL ECONOMICS starts collapsed by default on 768px-friendly layout (§5.3)
+    fireEvent.click(screen.getByText("MODEL ECONOMICS"));
     expect(screen.getByText("SPEND / TODAY")).toBeTruthy();
 
     await act(async () => {

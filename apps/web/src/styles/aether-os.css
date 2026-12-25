@@ -1,31 +1,57 @@
-/* AETHER Cognitive OS Design System — Obsidian / Midnight Navy / Electric Cyan */
+/* AETHER Cognitive OS Design System — Holo Obsidian / Cyan (you) / Violet (AI) */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/inter-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/inter-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-400.woff2") format("woff2");
+}
 
 :root {
-  --os-accent-rgb: 0 229 255;
-  --os-accent-sec-rgb: 142 164 184;
-  --os-warn-rgb: 245 166 35;
-  --os-crit-rgb: 244 91 105;
-  --os-ok-rgb: 46 230 166;
-  --os-border-rgb: 92 146 172;
-  --os-bg-canvas: #03060A;
-  --os-bg-surface: #080E16;
-  --os-bg-elevated: #0D1622;
-  --os-text-primary: #EAF2F8;
-  --os-text-secondary: #9CB2C5;
-  --os-text-muted: #60778C;
-  --os-on-accent: #03060A;
-  --os-grid-line: rgba(0, 229, 255, 0.048);
-  --os-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.62);
+  --os-accent-rgb: 63 216 255;
+  --os-accent-sec-rgb: 131 148 182;
+  --os-ai-rgb: 162 123 255;
+  --os-warn-rgb: 255 155 42;
+  --os-crit-rgb: 255 71 102;
+  --os-ok-rgb: 147 226 120;
+  --os-border-rgb: 86 113 156;
+  --os-bg-canvas: #060B14;
+  --os-bg-surface: #0E1726;
+  --os-bg-elevated: #16243A;
+  --os-text-primary: #EDF3FF;
+  --os-text-secondary: #A9B9D6;
+  --os-text-muted: #8394B6;
+  --os-on-accent: #060B14;
+  --os-grid-line: rgba(63, 216, 255, 0.045);
+  --os-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.6);
 }
 
 .aether-os-root {
   background-color: var(--os-bg-canvas);
   color: var(--os-text-primary);
-  font-family: "IBM Plex Sans", "Space Grotesk", system-ui, -apple-system, sans-serif;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 .aether-display {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 600;
 }
 
 .aether-os-grid-bg {

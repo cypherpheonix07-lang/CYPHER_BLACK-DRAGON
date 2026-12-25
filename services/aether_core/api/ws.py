@@ -46,13 +46,27 @@ class ConnectionHub:
 ws_hub = ConnectionHub()
 
 
+def _is_origin_allowed(origin: str | None, allowed_origins: list[str]) -> bool:
+    """Reject cross-origin browser WebSocket upgrades; permit non-browser clients without Origin."""
+    if not origin:
+        return True
+    normalized = origin.rstrip("/").lower()
+    allowed = {o.rstrip("/").lower() for o in allowed_origins}
+    return normalized in allowed
+
+
 async def _run_authenticated_channel(ws: WebSocket, channel: str) -> None:
+    settings = get_settings()
+    origin = ws.headers.get("origin")
+    if not _is_origin_allowed(origin, settings.allowed_origins):
+        await ws.close(code=4403, reason="Disallowed Origin")
+        return
+
     token = ws.query_params.get("token") or ws.cookies.get("aether_session")
     if not token:
         await ws.close(code=4401, reason="Authentication required")
         return
 
-    settings = get_settings()
     token_svc = TokenService(settings.jwt_secret, settings.companion_secret)
     factory = get_session_factory()
     async with factory() as db:

@@ -10,6 +10,7 @@ import {
 import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
 import { apiRequest } from "../services/api";
+import { cameraManager } from "../gesture/cameraManager";
 import { useHudStore } from "../stores/hudStore";
 import { LazySecurityVisualization } from "../three";
 import type { SentinelState } from "../types/aether";
@@ -59,16 +60,13 @@ export function FaceRecognitionView({
 
   const toggleCam = async () => {
     if (camActive) {
-      const s = videoRef.current?.srcObject as MediaStream | null;
-      s?.getTracks().forEach((t) => t.stop());
+      cameraManager.release("sentinel");
       if (videoRef.current) videoRef.current.srcObject = null;
       setCamActive(false);
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
-      });
+      const stream = await cameraManager.acquire("sentinel");
       if (videoRef.current) videoRef.current.srcObject = stream;
       setCamActive(true);
       setErrorMsg(null);

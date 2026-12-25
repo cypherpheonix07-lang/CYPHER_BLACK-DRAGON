@@ -20,6 +20,7 @@ import {
 import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { ElevenLabsVoicePanel } from "../components/voice/ElevenLabsVoicePanel";
 import { apiRequest } from "../services/api";
+import { cameraManager } from "../gesture/cameraManager";
 import { LazyAudioWaveform3D, LazyGestureLandmarkScene } from "../three";
 import type { CoreVisualState, ModuleId } from "../types/aether";
 
@@ -702,72 +703,22 @@ export function GestureIntelligenceView({
 
   const toggleWebcam = async () => {
     if (camActive) {
-      const s = videoRef.current?.srcObject as MediaStream | null;
-      s?.getTracks().forEach((t) => t.stop());
+      cameraManager.release("multimodal");
       if (videoRef.current) videoRef.current.srcObject = null;
       setCamActive(false);
       setTrackingNote("Webcam stopped.");
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
-      });
+      const stream = await cameraManager.acquire("multimodal");
       if (videoRef.current) videoRef.current.srcObject = stream;
       setCamActive(true);
       setTrackingNote(
-        "Webcam live — attempting MediaPipe Hands landmark tracking...",
+        "Webcam live via unified CameraManager — raw frames stay local and are never POSTed per frame. Use the Command Centre Gesture toggle for on-device worker tracking, or test presets below.",
       );
-      // Attempt dynamic MediaPipe HandLandmarker initialization if WASM CDN reachable
-      try {
-        const vision = await import("@mediapipe/tasks-vision");
-        const fileset = await vision.FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm",
-        );
-        const landmarker = await vision.HandLandmarker.createFromOptions(
-          fileset,
-          {
-            baseOptions: {
-              modelAssetPath:
-                "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-            },
-            runningMode: "VIDEO",
-            numHands: 1,
-          },
-        );
-        setTrackingNote("MediaPipe HandLandmarker LIVE");
-        const loop = () => {
-          if (!videoRef.current || !videoRef.current.srcObject) return;
-          if (videoRef.current.readyState >= 2) {
-            const res = landmarker.detectForVideo(
-              videoRef.current,
-              performance.now(),
-            );
-            if (res.landmarks && res.landmarks[0]) {
-              const pts = res.landmarks[0].map((p) => [p.x, p.y, p.z]);
-              setLastLandmarks(pts);
-              drawLandmarks(pts);
-              apiRequest<typeof liveResult>(
-                "/api/v1/gestures/classify",
-                {
-                  method: "POST",
-                  body: JSON.stringify({ landmarks: pts }),
-                },
-                onLockedError,
-              )
-                .then(setLiveResult)
-                .catch(() => {});
-            }
-          }
-          requestAnimationFrame(loop);
-        };
-        requestAnimationFrame(loop);
-      } catch {
-        setTrackingNote(
-          "Webcam active. External MediaPipe model CDN unreachable offline — use landmark test presets below to record & train.",
-        );
-      }
     } catch {
+      cameraManager.release("multimodal");
+      setCamActive(false);
       setTrackingNote(
         "Webcam permission denied or hardware missing — use landmark posture presets below.",
       );

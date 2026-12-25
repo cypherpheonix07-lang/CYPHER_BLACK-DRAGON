@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
 interface InteractiveDataGlobeProps {
   downloadKbps: number;
@@ -17,10 +18,18 @@ function GlobeMesh({
   downloadKbps,
   uploadKbps,
   connectedCount,
+  accent,
+  ai,
+  ok,
+  muted,
 }: {
   downloadKbps: number;
   uploadKbps: number;
   connectedCount: number;
+  accent: string;
+  ai: string;
+  ok: string;
+  muted: string;
 }) {
   const globeRef = useRef<THREE.Mesh>(null);
   const orbitARef = useRef<THREE.Mesh>(null);
@@ -40,22 +49,22 @@ function GlobeMesh({
     <group>
       <mesh ref={globeRef}>
         <sphereGeometry args={[1.05, 20, 14]} />
-        <meshStandardMaterial color="#00E5FF" wireframe transparent opacity={0.58} emissive="#00AFCB" emissiveIntensity={0.35} />
+        <meshStandardMaterial color={accent} wireframe transparent opacity={0.58} emissive={accent} emissiveIntensity={0.35} />
       </mesh>
       <mesh ref={orbitARef} rotation={[Math.PI * 0.36, 0.25, 0]}>
         <torusGeometry args={[1.38, 0.014, 8, 64]} />
-        <meshBasicMaterial color="#00E5FF" transparent opacity={0.5} />
+        <meshBasicMaterial color={accent} transparent opacity={0.5} />
       </mesh>
       <mesh ref={orbitBRef} rotation={[-Math.PI * 0.28, -0.4, 0]}>
         <torusGeometry args={[1.54, 0.012, 8, 64]} />
-        <meshBasicMaterial color="#FFB020" transparent opacity={0.42} />
+        <meshBasicMaterial color={ai} transparent opacity={0.42} />
       </mesh>
       {Array.from({ length: linkNodes }).map((_, i) => {
         const phi = (i / linkNodes) * Math.PI * 2;
         return (
           <mesh key={i} position={[Math.cos(phi) * 1.38, Math.sin(phi) * 0.45, Math.sin(phi) * 1.25]}>
             <sphereGeometry args={[0.055, 8, 8]} />
-            <meshBasicMaterial color={connectedCount > 0 ? "#22C55E" : "#5E7385"} />
+            <meshBasicMaterial color={connectedCount > 0 ? ok : muted} />
           </mesh>
         );
       })}
@@ -70,6 +79,7 @@ export function InteractiveDataGlobe({
   qualityOverride = "AUTO",
   performanceMode = false,
 }: InteractiveDataGlobeProps) {
+  const theme = useThemeColors();
   return (
     <AdaptiveCanvas
       title="GLOBAL TELEMETRY & CONNECTIVITY GLOBE"
@@ -77,14 +87,23 @@ export function InteractiveDataGlobe({
       cameraPosition={[0, 0.25, 4.2]}
       qualityOverride={qualityOverride}
       performanceMode={performanceMode}
+      accentColor={theme.accent}
       fallbackContent={
-        <div className="font-mono-tech text-[11px] text-[#00E5FF]">
+        <div className="font-mono-tech text-[11px]" style={{ color: theme.accent }}>
           DL {Math.round(downloadKbps)} KB/s · UL {Math.round(uploadKbps)} KB/s · {connectedCount} LINKS
         </div>
       }
     >
-      <EnvironmentLighting />
-      <GlobeMesh downloadKbps={downloadKbps} uploadKbps={uploadKbps} connectedCount={connectedCount} />
+      <EnvironmentLighting primaryColor={theme.accent} />
+      <GlobeMesh
+        downloadKbps={downloadKbps}
+        uploadKbps={uploadKbps}
+        connectedCount={connectedCount}
+        accent={theme.accent}
+        ai={theme.ai}
+        ok={theme.ok}
+        muted={theme.textMuted}
+      />
     </AdaptiveCanvas>
   );
 }
