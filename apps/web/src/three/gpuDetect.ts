@@ -39,11 +39,13 @@ export function detectGraphicsCapabilities(): GraphicsCapabilities {
         } else {
           rendererName = "WebGL 2";
         }
+        gl2.getExtension("WEBGL_lose_context")?.loseContext();
       } else {
         const gl1 = canvas.getContext("webgl");
         if (gl1) {
           webgl1 = true;
           rendererName = "WebGL 1";
+          gl1.getExtension("WEBGL_lose_context")?.loseContext();
         }
       }
     } catch {

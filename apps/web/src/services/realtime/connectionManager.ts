@@ -51,6 +51,7 @@ export class RealtimeConnectionManager {
     }, 10000);
 
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.clearTimeoutWatch();
       const wasReconnect = this.reconnectAttempts > 0;
       this.reconnectAttempts = 0;
@@ -62,6 +63,7 @@ export class RealtimeConnectionManager {
     };
 
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       try {
         const raw = String(ev.data || "");
         const rawObj = JSON.parse(raw) as { type?: string };
@@ -85,10 +87,12 @@ export class RealtimeConnectionManager {
     };
 
     ws.onerror = () => {
+      if (this.ws !== ws) return;
       this.setStatus("error", "WebSocket transport error — cached view active");
     };
 
     ws.onclose = () => {
+      if (this.ws !== ws) return;
       this.stopHeartbeat();
       this.clearTimeoutWatch();
       if (this.intentionallyClosed) {

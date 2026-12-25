@@ -30,7 +30,7 @@ interface SpeechRecognitionInstance {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
-  onresult: ((ev: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onresult: ((ev: { resultIndex?: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -72,8 +72,22 @@ export function VoiceCommandBar({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number>(0);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const captureSeqRef = useRef<number>(0);
+  const conversationModeRef = useRef<boolean>(false);
+  const isProcessingRef = useRef<boolean>(isProcessing);
+  const toggleMicRef = useRef<(overrideContinuous?: boolean) => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    conversationModeRef.current = conversationMode;
+  }, [conversationMode]);
+
+  useEffect(() => {
+    isProcessingRef.current = isProcessing;
+  }, [isProcessing]);
 
   const stopMicCapture = () => {
+    captureSeqRef.current += 1;
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -85,29 +99,38 @@ export function VoiceCommandBar({
       // already stopped
     }
     recRef.current = null;
-    setMicActive(false);
+    if (mountedRef.current) {
+      setMicActive(false);
+    }
     onAudioLevelChange(0);
-    if (!isProcessing) onVoiceModeChange("idle");
+    if (!isProcessingRef.current) onVoiceModeChange("idle");
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      captureSeqRef.current += 1;
       cancelAnimationFrame(rafRef.current);
       streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
       audioCtxRef.current?.close().catch(() => {});
+      audioCtxRef.current = null;
       try {
         recRef.current?.stop();
       } catch {
         // ignore
       }
+      recRef.current = null;
     };
   }, []);
 
-  const toggleMic = async () => {
+  const toggleMic = async (overrideContinuous?: boolean) => {
     setMicError(null);
     if (micActive) {
       stopMicCapture();
       setConversationMode(false);
+      conversationModeRef.current = false;
       return;
     }
 
@@ -116,8 +139,16 @@ export function VoiceCommandBar({
       return;
     }
 
+    const useContinuous = overrideContinuous ?? conversationModeRef.current;
+    const seq = ++captureSeqRef.current;
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current || captureSeqRef.current !== seq) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       streamRef.current = stream;
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
@@ -129,6 +160,7 @@ export function VoiceCommandBar({
         src.connect(analyser);
         const data = new Uint8Array(analyser.frequencyBinCount);
         const tick = () => {
+          if (!mountedRef.current || captureSeqRef.current !== seq) return;
           analyser.getByteFrequencyData(data);
           let sum = 0;
           for (let i = 0; i < data.length; i++) sum += data[i];
@@ -142,13 +174,14 @@ export function VoiceCommandBar({
       const Ctor = getSpeechRecognitionCtor();
       if (Ctor) {
         const rec = new Ctor();
-        rec.continuous = conversationMode;
+        rec.continuous = useContinuous;
         rec.interimResults = true;
         rec.lang = "en-US";
         rec.onresult = (ev) => {
+          const startIdx = typeof ev.resultIndex === "number" ? ev.resultIndex : 0;
           let finalText = "";
           let interim = "";
-          for (let i = 0; i < ev.results.length; i++) {
+          for (let i = startIdx; i < ev.results.length; i++) {
             const res = ev.results[i];
             if (res.isFinal) finalText += res[0].transcript;
             else interim += res[0].transcript;
@@ -158,16 +191,20 @@ export function VoiceCommandBar({
           if (finalText.trim()) {
             void onSendCommand(finalText.trim());
             setInput("");
-            if (!conversationMode) {
+            if (!conversationModeRef.current) {
               stopMicCapture();
             }
           }
         };
         rec.onerror = (ev) => {
-          setMicError(`Speech recognition error: ${ev.error}`);
+          if (mountedRef.current) {
+            setMicError(`Speech recognition error: ${ev.error}`);
+          }
         };
         rec.onend = () => {
-          if (!conversationMode) stopMicCapture();
+          if (!conversationModeRef.current && captureSeqRef.current === seq) {
+            stopMicCapture();
+          }
         };
         rec.start();
         recRef.current = rec;
@@ -176,16 +213,22 @@ export function VoiceCommandBar({
       setMicActive(true);
       onVoiceModeChange("listening");
     } catch {
-      setMicError("Microphone permission denied or no input device available.");
+      if (mountedRef.current) {
+        setMicError("Microphone permission denied or no input device available.");
+      }
       onVoiceModeChange("idle");
     }
   };
 
   useEffect(() => {
+    toggleMicRef.current = toggleMic;
+  });
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "v") {
         e.preventDefault();
-        void toggleMic();
+        void toggleMicRef.current();
       }
       if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
         e.preventDefault();
@@ -194,7 +237,7 @@ export function VoiceCommandBar({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, []);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -284,7 +327,8 @@ export function VoiceCommandBar({
           onClick={() => {
             const next = !conversationMode;
             setConversationMode(next);
-            if (next && !micActive) void toggleMic();
+            conversationModeRef.current = next;
+            if (next && !micActive) void toggleMic(true);
             else if (!next && micActive) stopMicCapture();
           }}
           title="Toggle voice conversation mode"

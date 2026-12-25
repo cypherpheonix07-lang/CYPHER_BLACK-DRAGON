@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { EffectComposer, Bloom } from "@react-three/postprocessing";
 import * as THREE from "three";
@@ -109,11 +109,14 @@ function HolographicFallbackCore({
   profile,
   reducedMotion,
   subtitle,
+  onRetry3D,
 }: {
   profile: CoreStateProfile;
   reducedMotion: boolean;
   subtitle?: string;
+  onRetry3D?: () => void;
 }) {
+  const glowId = useId();
   const color = profile.primaryHex;
   const ticks = Array.from({ length: 36 }, (_, i) => i);
 
@@ -129,7 +132,7 @@ function HolographicFallbackCore({
         aria-hidden="true"
       >
         <defs>
-          <radialGradient id="aetherCoreGlow" cx="50%" cy="50%" r="50%">
+          <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={profile.accentHex} stopOpacity="0.88" />
             <stop offset="28%" stopColor={color} stopOpacity="0.48" />
             <stop offset="68%" stopColor={profile.secondaryHex} stopOpacity="0.16" />
@@ -137,7 +140,7 @@ function HolographicFallbackCore({
           </radialGradient>
         </defs>
 
-        <circle cx="180" cy="180" r="150" fill="url(#aetherCoreGlow)" />
+        <circle cx="180" cy="180" r="150" fill={`url(#${glowId})`} />
 
         {/* Outer calibration ring */}
         <g className={reducedMotion ? "" : "aether-spin-slow"} style={{ transformOrigin: "180px 180px" }}>
@@ -173,9 +176,19 @@ function HolographicFallbackCore({
         <circle cx="180" cy="180" r="14" fill={profile.accentHex} />
       </svg>
       {subtitle && (
-        <span className="aether-mono absolute bottom-2 text-[9px] tracking-[0.16em]" style={{ color: "var(--os-text-muted)" }}>
-          {subtitle}
-        </span>
+        <div className="aether-mono absolute bottom-2 flex items-center gap-2 text-[9px] tracking-[0.16em]" style={{ color: "var(--os-text-muted)" }}>
+          <span>{subtitle}</span>
+          {onRetry3D && (
+            <button
+              type="button"
+              onClick={onRetry3D}
+              className="aether-os-focus border px-1.5 py-0.5 text-[8px] text-[#00E5FF] hover:border-[#00E5FF]"
+              style={{ borderColor: "rgb(0 229 255 / 0.35)" }}
+            >
+              RETRY 3D
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -201,6 +214,14 @@ export function AetherScene({
   const audioLevelRef = useRef(audioLevel);
   const bootPhaseRef = useRef(bootPhase);
   const pointerRef = useRef({ x: 0, y: 0 });
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     audioLevelRef.current = audioLevel;
@@ -246,6 +267,7 @@ export function AetherScene({
         <HolographicFallbackCore
           profile={profile}
           reducedMotion={reducedMotion || performanceMode}
+          onRetry3D={contextLost ? () => setContextLost(false) : undefined}
           subtitle={
             contextLost
               ? "WEBGL CONTEXT LOST · 2D HOLOGRAPHIC FALLBACK"
@@ -283,6 +305,7 @@ export function AetherScene({
             toneMappingExposure: 1.05,
           }}
           onCreated={({ gl }) => {
+            canvasCleanupRef.current?.();
             const canvas = gl.domElement;
             const onLost = (ev: Event) => {
               ev.preventDefault();
@@ -293,6 +316,10 @@ export function AetherScene({
             };
             canvas.addEventListener("webglcontextlost", onLost);
             canvas.addEventListener("webglcontextrestored", onRestored);
+            canvasCleanupRef.current = () => {
+              canvas.removeEventListener("webglcontextlost", onLost);
+              canvas.removeEventListener("webglcontextrestored", onRestored);
+            };
           }}
         >
           <SceneRig

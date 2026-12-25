@@ -209,6 +209,24 @@ export function CommandCentre({
   const [lastResponse, setLastResponse] = useState<{ text: string; provider: string; agent: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const abortRef = useRef<boolean>(false);
+  const requestSeqRef = useRef<number>(0);
+  const completedTimerRef = useRef<number | null>(null);
+  const voiceModeRef = useRef<"idle" | "listening" | "processing" | "speaking">("idle");
+
+  useEffect(() => {
+    voiceModeRef.current = voiceMode;
+  }, [voiceMode]);
+
+  useEffect(() => {
+    return () => {
+      if (completedTimerRef.current !== null) {
+        window.clearTimeout(completedTimerRef.current);
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const agentStoreState = useAgentStore((s) => s.state);
   const storeWsStatus = useHudStore((s) => s.wsStatus);
@@ -217,13 +235,26 @@ export function CommandCentre({
   const effectiveProviders = providerHealth.length > 0 ? providerHealth : storeProviders;
 
   const loadAll = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setError(null);
     // Voice capabilities endpoint is unauthenticated — probe truthfully in all modes
     apiRequest<VoiceCaps>("/api/v1/voice/capabilities")
-      .then((c) => setVoiceCaps(c))
-      .catch(() => setVoiceCaps(null));
+      .then((c) => {
+        if (requestSeqRef.current === seq) setVoiceCaps(c);
+      })
+      .catch(() => {
+        if (requestSeqRef.current === seq) setVoiceCaps(null);
+      });
 
     if (!isAuthenticated) {
+      setOverview(null);
+      setAgentsData(null);
+      setUsage(null);
+      setConversations([]);
+      setLastResponse(null);
+      setBusyId(null);
+      setDispatching(false);
+      setVoiceMode("idle");
       setLoading(false);
       return;
     }
@@ -236,14 +267,16 @@ export function CommandCentre({
         apiRequest<{ conversations?: ConversationSummary[] }>("/api/v1/ai/conversations", {}, onLockedError)
           .catch(() => ({ conversations: [] })),
       ]);
+      if (requestSeqRef.current !== seq) return;
       setOverview(ov);
       setAgentsData(ag);
       setUsage(us);
       setConversations(conv.conversations ?? []);
     } catch (err) {
+      if (requestSeqRef.current !== seq) return;
       setError(err instanceof Error ? err.message : "Unable to synchronize the command centre.");
     } finally {
-      setLoading(false);
+      if (requestSeqRef.current === seq) setLoading(false);
     }
   }, [isAuthenticated, onLockedError]);
 
@@ -277,6 +310,7 @@ export function CommandCentre({
       return;
     }
 
+    const triggeredByVoice = voiceModeRef.current === "listening";
     abortRef.current = false;
     setDispatching(true);
     setError(null);
@@ -296,12 +330,20 @@ export function CommandCentre({
       });
       setRecentlyCompleted(true);
       setPulseKey((k) => k + 1);
-      window.setTimeout(() => setRecentlyCompleted(false), 1800);
+      if (completedTimerRef.current !== null) {
+        window.clearTimeout(completedTimerRef.current);
+      }
+      completedTimerRef.current = window.setTimeout(() => {
+        completedTimerRef.current = null;
+        setRecentlyCompleted(false);
+      }, 1800);
 
-      if (typeof window !== "undefined" && "speechSynthesis" in window && voiceMode === "listening") {
+      if (triggeredByVoice && typeof window !== "undefined" && "speechSynthesis" in window) {
         setVoiceMode("speaking");
+        window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(res.content.slice(0, 320));
         u.onend = () => setVoiceMode("idle");
+        u.onerror = () => setVoiceMode("idle");
         window.speechSynthesis.speak(u);
       } else {
         setVoiceMode("idle");
@@ -332,7 +374,7 @@ export function CommandCentre({
         wsStatus: effectiveWsStatus,
         voiceMode,
         recentlyCompleted,
-        hasError: Boolean(error && !isAuthenticated ? false : false),
+        hasError: Boolean(error && isAuthenticated),
         isOffline: !isAuthenticated && effectiveWsStatus === "disconnected",
       }),
     [coreState, agentStoreState, effectiveWsStatus, voiceMode, recentlyCompleted, error, isAuthenticated]

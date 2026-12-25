@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { parseModuleFromHash, syncHashToModule } from "./app/router";
 import { AuthPortal } from "./components/AuthPortal";
@@ -69,6 +69,7 @@ export function App() {
   const [specialistsCount, setSpecialistsCount] = useState(5);
   const [activeSessionsCount, setActiveSessionsCount] = useState(0);
   const [voiceReady, setVoiceReady] = useState(false);
+  const sessionSeqRef = useRef(0);
 
   const palette = useAetherThemeStore((s) => s.palette);
 
@@ -124,6 +125,13 @@ export function App() {
       const next = parseModuleFromHash();
       setActiveModule(next === "hud" ? "command-centre" : next);
     };
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [setActiveModule]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -133,13 +141,11 @@ export function App() {
         setAuthModalOpen(false);
       }
     };
-    window.addEventListener("hashchange", onHashChange);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [setActiveModule, setCommandPaletteOpen, authModalOpen]);
+  }, [setCommandPaletteOpen, authModalOpen]);
 
   // Probe unauthenticated voice capability once for honest welcome readiness
   useEffect(() => {
@@ -177,18 +183,16 @@ export function App() {
   }, [handleLockedError]);
 
   const loadSession = useCallback(async () => {
+    const seq = ++sessionSeqRef.current;
     if (!getStoredToken()) {
       setUser(null);
       setActiveSessionsCount(0);
       return;
     }
 
-    apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
-      .then((caps) => setCapabilities(caps))
-      .catch(() => {});
-
     try {
       const me = await apiRequest<MeResponse>("/api/v1/auth/me");
+      if (sessionSeqRef.current !== seq) return;
       setUser(me.user);
       setAuthModalOpen(false);
       setIsLocked(me.session.is_locked);
@@ -201,16 +205,28 @@ export function App() {
       setPerformanceMode(me.user.performance_mode ?? false);
       setCoreState(me.session.is_locked ? "LOCKED" : "IDLE");
 
+      apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
+        .then((caps) => {
+          if (sessionSeqRef.current === seq) setCapabilities(caps);
+        })
+        .catch(() => {});
       apiRequest<{ providers: ProviderHealthSnapshot[] }>("/api/v1/providers/health")
-        .then((h) => setProviderHealth(h.providers))
+        .then((h) => {
+          if (sessionSeqRef.current === seq) setProviderHealth(h.providers);
+        })
         .catch(() => {});
       refreshOverviewCounts();
     } catch {
+      if (sessionSeqRef.current !== seq) return;
       setStoredToken(null);
       setUser(null);
+      setCapabilities(null);
+      setProviderHealth([]);
+      setTelemetry(null);
+      setSentinel(null);
       setActiveSessionsCount(0);
     }
-  }, [setCoreState, setSentinel, setProviderHealth, refreshOverviewCounts]);
+  }, [setCoreState, setSentinel, setTelemetry, setProviderHealth, refreshOverviewCounts]);
 
   useEffect(() => {
     if (!getStoredToken()) return;
@@ -347,6 +363,7 @@ export function App() {
   };
 
   const handleLogout = async () => {
+    sessionSeqRef.current += 1;
     realtimeManager.disconnect();
     try {
       await apiRequest("/api/v1/auth/logout", { method: "POST" });
@@ -356,7 +373,14 @@ export function App() {
     setStoredToken(null);
     setUser(null);
     setIsLocked(false);
+    setLockReason(undefined);
+    setCapabilities(null);
+    setProviderHealth([]);
+    setTelemetry(null);
+    setSentinel(null);
+    setPendingApprovalsCount(0);
     setActiveSessionsCount(0);
+    setCoreState("OFFLINE");
   };
 
   const handleUpdateUiSettings = async (patch: {

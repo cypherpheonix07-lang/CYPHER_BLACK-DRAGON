@@ -29,6 +29,7 @@ export function OrbitalSystem({
   const nodesRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const targetColor = useMemo(() => new THREE.Color(profile.primaryHex), [profile.primaryHex]);
+  const accentColor = useMemo(() => new THREE.Color(profile.accentHex), [profile.accentHex]);
 
   const scanUniformsOuter = useMemo(
     () => ({
@@ -108,7 +109,7 @@ export function OrbitalSystem({
       innerMat.uniforms.uTime.value = motionEnabled ? t : 0;
       innerMat.uniforms.uScanSpeed.value = -profile.scanSpeed * 1.25;
       innerMat.uniforms.uOpacity.value = (0.2 + 0.4 * assembly) * (profile.state === "OFFLINE" ? 0.4 : 1);
-      innerMat.uniforms.uColor.value.lerp(targetColor, dt * 4);
+      innerMat.uniforms.uColor.value.lerp(accentColor, dt * 4);
     }
 
     const spreadScale = 1.42 - 0.42 * assembly + audio * 0.04;

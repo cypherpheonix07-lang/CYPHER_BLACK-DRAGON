@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRight, Terminal } from "lucide-react";
 import { AetherScene } from "../../three/core/AetherScene";
@@ -81,19 +81,59 @@ export function WelcomeSequence({
   const [pulseKey, setPulseKey] = useState(0);
   const [exiting, setExiting] = useState(false);
 
+  const onCompleteRef = useRef(onComplete);
+  const bootTimersRef = useRef<number[]>([]);
+  const exitTimerRef = useRef<number | null>(null);
+  const completedRef = useRef(false);
+  const exitingRef = useRef(false);
+  const finishRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  const clearAllTimers = () => {
+    bootTimersRef.current.forEach((id) => window.clearTimeout(id));
+    bootTimersRef.current = [];
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+  };
+
+  const completeOnce = () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    clearAllTimers();
+    onCompleteRef.current();
+  };
+
   const finish = () => {
-    if (exiting) return;
+    if (exitingRef.current || completedRef.current) return;
+    exitingRef.current = true;
+    bootTimersRef.current.forEach((id) => window.clearTimeout(id));
+    bootTimersRef.current = [];
     setExiting(true);
-    window.setTimeout(onComplete, prefersReduced ? 80 : 520);
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = null;
+      completeOnce();
+    }, prefersReduced ? 80 : 520);
   };
 
   useEffect(() => {
+    finishRef.current = finish;
+  });
+
+  useEffect(() => {
+    completedRef.current = false;
+    exitingRef.current = false;
+
     if (prefersReduced) {
-      const t = window.setTimeout(onComplete, 1100);
-      return () => window.clearTimeout(t);
+      bootTimersRef.current = [window.setTimeout(completeOnce, 1100)];
+      return clearAllTimers;
     }
 
-    const timers = [
+    bootTimersRef.current = [
       window.setTimeout(() => {
         setStage(1);
         setBootPhase(0.42);
@@ -112,26 +152,26 @@ export function WelcomeSequence({
         setStage(4);
       }, 3850),
       window.setTimeout(() => {
+        exitingRef.current = true;
         setExiting(true);
       }, 5300),
-      window.setTimeout(() => {
-        onComplete();
-      }, 5850),
+      window.setTimeout(completeOnce, 5850),
     ];
 
-    return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [onComplete, prefersReduced]);
+    return clearAllTimers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefersReduced]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        finish();
+        finishRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   const headline = operatorCallsign
     ? `WELCOME HOME, ${operatorCallsign.toUpperCase()}.`
