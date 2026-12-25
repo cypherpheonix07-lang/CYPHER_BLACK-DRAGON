@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +22,12 @@ from services.aether_core.devices.gateway import execute_device_command
 from services.aether_core.security.audit import record_audit_log
 from services.aether_core.security.dependencies import AuthContext, require_unlocked_session
 from services.aether_core.vision.gesture_engine import extract_landmark_features, gesture_engine
+from services.aether_core.voice.elevenlabs import (
+    ElevenLabsError,
+    clone_elevenlabs_voice,
+    list_elevenlabs_voices,
+    synthesize_elevenlabs_speech,
+)
 from services.aether_core.voice.nlu import parse_voice_intent
 from services.aether_core.voice.tts_stt import probe_audio_capabilities, speak_local
 
@@ -37,6 +43,14 @@ class VoiceInterpretRequest(BaseModel):
 
 class VoiceSpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
+
+
+class ElevenLabsTtsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2500)
+    voice_id: Optional[str] = Field(default=None, max_length=128)
+    model_id: Optional[str] = Field(default=None, max_length=128)
+    stability: float = Field(default=0.5, ge=0.0, le=1.0)
+    similarity_boost: float = Field(default=0.75, ge=0.0, le=1.0)
 
 
 class VoicePrefUpdate(BaseModel):
@@ -125,7 +139,82 @@ async def voice_speak(
     pref = (await db.execute(select(VoicePreference).where(VoicePreference.user_id == ctx.user.id))).scalar_one_or_none()
     rate = pref.speech_rate if pref else 1.05
     spoken_host = await speak_local(body.text, rate)
-    return {"spoken_on_host": spoken_host, "text": body.text}
+    return {"spoken_on_host": spoken_host, "provider": "local_pyttsx3", "text": body.text}
+
+
+@router.get("/voice/elevenlabs/voices")
+async def elevenlabs_voices(
+    ctx: AuthContext = Depends(require_unlocked_session),
+    settings: Settings = Depends(get_settings),
+) -> Dict[str, Any]:
+    _ = ctx
+    return await list_elevenlabs_voices(settings)
+
+
+@router.post("/voice/elevenlabs/tts")
+async def elevenlabs_tts(
+    body: ElevenLabsTtsRequest,
+    ctx: AuthContext = Depends(require_unlocked_session),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    _ = ctx
+    try:
+        audio_bytes, media_type = await synthesize_elevenlabs_speech(
+            text=body.text,
+            settings=settings,
+            voice_id=body.voice_id,
+            model_id=body.model_id,
+            stability=body.stability,
+            similarity_boost=body.similarity_boost,
+        )
+    except ElevenLabsError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return Response(content=audio_bytes, media_type=media_type)
+
+
+@router.post("/voice/elevenlabs/clone")
+async def elevenlabs_clone(
+    name: str = Form(..., min_length=2, max_length=80),
+    description: str = Form(default="", max_length=400),
+    files: List[UploadFile] = File(...),
+    ctx: AuthContext = Depends(require_unlocked_session),
+    db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+) -> Dict[str, Any]:
+    max_file_bytes = 12 * 1024 * 1024
+    prepared: List[tuple[str, bytes, str]] = []
+    for upload in files[:5]:
+        data = await upload.read(max_file_bytes + 1)
+        if len(data) > max_file_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Audio sample '{upload.filename}' exceeds 12 MB limit.",
+            )
+        if data:
+            prepared.append(
+                (upload.filename or "sample.mp3", data, upload.content_type or "audio/mpeg")
+            )
+    try:
+        result = await clone_elevenlabs_voice(
+            name=name,
+            files=prepared,
+            settings=settings,
+            description=description,
+        )
+    except ElevenLabsError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    await record_audit_log(
+        db,
+        actor=ctx.user.username,
+        action="elevenlabs_voice_cloned",
+        resource=f"voice:{result.get('voice_id', '')}",
+        outcome="success",
+        user_id=ctx.user.id,
+        details={"name": name},
+    )
+    await db.commit()
+    return result
 
 
 @router.post("/voice/interpret")

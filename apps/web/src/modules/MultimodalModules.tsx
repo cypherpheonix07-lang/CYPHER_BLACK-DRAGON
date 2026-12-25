@@ -18,6 +18,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { HudFrame } from "../components/HudFrame";
+import { ElevenLabsVoicePanel } from "../components/voice/ElevenLabsVoicePanel";
 import { apiRequest } from "../services/api";
 import { LazyAudioWaveform3D, LazyGestureLandmarkScene } from "../three";
 import type { CoreVisualState, ModuleId } from "../types/aether";
@@ -484,7 +485,8 @@ export function VoiceIntelligenceView({
         </HudFrame>
       </div>
 
-      <div className="lg:col-span-7">
+      <div className="space-y-4 lg:col-span-7">
+        <ElevenLabsVoicePanel onLockedError={onLockedError} />
         <HudFrame title="VOICE EXECUTION HISTORY" badge={`${history.length}`}>
           <div className="space-y-2.5">
             {history.length === 0 ? (

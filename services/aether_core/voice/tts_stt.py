@@ -34,11 +34,15 @@ def probe_audio_capabilities() -> Dict[str, Any]:
     except Exception:
         tts_available = False
 
+    from services.aether_core.config import get_settings
+    from services.aether_core.voice.elevenlabs import get_elevenlabs_status
+
     return {
         "python_mic_available": mic_available,
         "input_devices": input_devices[:8],
         "local_tts_available": tts_available,
         "local_tts_voices": voices[:8],
+        "elevenlabs": get_elevenlabs_status(get_settings()),
         "browser_web_speech_supported": "capability_dependent",
         "offline_stt_note": "Browser Web Speech API requires browser support; optional local whisper.cpp can be paired.",
     }

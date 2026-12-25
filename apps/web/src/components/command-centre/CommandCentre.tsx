@@ -24,7 +24,7 @@ import type { ReactNode } from "react";
 import { ApprovalDecisionCard } from "../os/AffectAgentCards";
 import { OsSparkline } from "../os/OsCharts";
 import { cognitiveOsApi, type AgentListResponse, type OverviewResponse, type UsageSummaryResponse } from "../../services/cognitiveOsApi";
-import { apiRequest } from "../../services/api";
+import { apiRequest, getStoredToken } from "../../services/api";
 import type { WsConnectionStatus } from "../../services/realtime/connectionManager";
 import { useAgentStore } from "../../stores/cognitiveAgentStore";
 import { useHudStore } from "../../stores/hudStore";
@@ -39,6 +39,13 @@ interface VoiceCaps {
   python_mic_available: boolean;
   local_tts_available: boolean;
   offline_stt_note: string;
+  elevenlabs?: {
+    configured: boolean;
+    has_default_voice_id: boolean;
+    default_voice_id: string | null;
+    model_id: string;
+    voice_clone_supported: boolean;
+  };
 }
 
 interface ConversationSummary {
@@ -212,6 +219,22 @@ export function CommandCentre({
   const requestSeqRef = useRef<number>(0);
   const completedTimerRef = useRef<number | null>(null);
   const voiceModeRef = useRef<"idle" | "listening" | "processing" | "speaking">("idle");
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+
+  const stopActiveAudio = () => {
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
 
   useEffect(() => {
     voiceModeRef.current = voiceMode;
@@ -222,9 +245,7 @@ export function CommandCentre({
       if (completedTimerRef.current !== null) {
         window.clearTimeout(completedTimerRef.current);
       }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopActiveAudio();
     };
   }, []);
 
@@ -338,13 +359,56 @@ export function CommandCentre({
         setRecentlyCompleted(false);
       }, 1800);
 
-      if (triggeredByVoice && typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (triggeredByVoice) {
         setVoiceMode("speaking");
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(res.content.slice(0, 320));
-        u.onend = () => setVoiceMode("idle");
-        u.onerror = () => setVoiceMode("idle");
-        window.speechSynthesis.speak(u);
+        stopActiveAudio();
+        const spokenText = res.content.slice(0, 480);
+        const token = getStoredToken();
+        let playedElevenLabs = false;
+
+        if (voiceCaps?.elevenlabs?.configured && token) {
+          try {
+            const ttsResp = await fetch("/api/v1/voice/elevenlabs/tts", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ text: spokenText }),
+            });
+            if (ttsResp.ok) {
+              const blob = await ttsResp.blob();
+              const objectUrl = URL.createObjectURL(blob);
+              audioUrlRef.current = objectUrl;
+              const audio = new Audio(objectUrl);
+              audioElRef.current = audio;
+              audio.onended = () => {
+                stopActiveAudio();
+                setVoiceMode("idle");
+              };
+              audio.onerror = () => {
+                stopActiveAudio();
+                setVoiceMode("idle");
+              };
+              await audio.play();
+              playedElevenLabs = true;
+            }
+          } catch {
+            stopActiveAudio();
+            playedElevenLabs = false;
+          }
+        }
+
+        if (!playedElevenLabs) {
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(spokenText.slice(0, 320));
+            u.onend = () => setVoiceMode("idle");
+            u.onerror = () => setVoiceMode("idle");
+            window.speechSynthesis.speak(u);
+          } else {
+            setVoiceMode("idle");
+          }
+        }
       } else {
         setVoiceMode("idle");
       }
@@ -361,9 +425,7 @@ export function CommandCentre({
     abortRef.current = true;
     setDispatching(false);
     setVoiceMode("idle");
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopActiveAudio();
   };
 
   const resolvedCoreState = useMemo(
@@ -718,14 +780,18 @@ export function CommandCentre({
               />
               <StatusRow
                 label="ELEVENLABS VOICE"
-                status="UNCONFIGURED"
-                tone="neutral"
+                status={voiceCaps?.elevenlabs?.configured ? "CONFIGURED" : "UNCONFIGURED"}
+                tone={voiceCaps?.elevenlabs?.configured ? "ok" : "neutral"}
                 detail={
-                  voiceCaps?.local_tts_available
-                    ? "Using local TTS / Web Speech"
-                    : browserSpeechReady
-                      ? "Using browser Web Speech API"
-                      : "No voice synthesis engine"
+                  voiceCaps?.elevenlabs?.configured
+                    ? voiceCaps.elevenlabs.has_default_voice_id
+                      ? `Clone ID ready · ${voiceCaps.elevenlabs.model_id}`
+                      : `API key set · ${voiceCaps.elevenlabs.model_id}`
+                    : voiceCaps?.local_tts_available
+                      ? "Using local TTS / Web Speech"
+                      : browserSpeechReady
+                        ? "Using browser Web Speech API"
+                        : "No voice synthesis engine"
                 }
               />
             </div>
