@@ -57,7 +57,12 @@ export type MainToWorkerMessage =
   | { type: "dispose" };
 
 export type WorkerToMainMessage =
-  | { type: "ready"; delegate: "CPU" | "GPU" }
+  | {
+      type: "ready";
+      delegate: "CPU" | "GPU";
+      fellBackFromGpu?: boolean;
+      fallbackReason?: string;
+    }
   | {
       type: "result";
       timestamp: number;
@@ -73,7 +78,14 @@ export type WorkerToMainMessage =
 export function isWorkerToMainMessage(value: unknown): value is WorkerToMainMessage {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
-  if (v.type === "ready") return v.delegate === "CPU" || v.delegate === "GPU";
+  if (v.type === "ready") {
+    const validDelegate = v.delegate === "CPU" || v.delegate === "GPU";
+    const validFallbackFlag =
+      v.fellBackFromGpu === undefined || typeof v.fellBackFromGpu === "boolean";
+    const validFallbackReason =
+      v.fallbackReason === undefined || typeof v.fallbackReason === "string";
+    return validDelegate && validFallbackFlag && validFallbackReason;
+  }
   if (v.type === "disposed") return true;
   if (v.type === "error") {
     return typeof v.message === "string" && typeof v.fatal === "boolean";

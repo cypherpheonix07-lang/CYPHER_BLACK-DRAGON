@@ -178,6 +178,17 @@ describe("Risk-tier enforcement, worker type guards & Voice+Gesture fusion", () 
 
   it("validates protocol messages and rejects malformed worker payloads", () => {
     expect(isWorkerToMainMessage({ type: "ready", delegate: "CPU" })).toBe(true);
+    expect(
+      isWorkerToMainMessage({
+        type: "ready",
+        delegate: "CPU",
+        fellBackFromGpu: true,
+        fallbackReason: "WebGL context unavailable",
+      }),
+    ).toBe(true);
+    expect(
+      isWorkerToMainMessage({ type: "ready", delegate: "CPU", fellBackFromGpu: "yes" }),
+    ).toBe(false);
     expect(isWorkerToMainMessage({ type: "bad" })).toBe(false);
     expect(isGestureEvent({ type: "gesture.detected", gesture: "PINCH", phase: "start", confidence: 0.9, handedness: "Right", position: { x: 0.5, y: 0.5 }, targetId: null, timestamp: 1 })).toBe(true);
     expect(isGestureEvent({ type: "gesture.detected", gesture: "DELETE_ALL" })).toBe(false);

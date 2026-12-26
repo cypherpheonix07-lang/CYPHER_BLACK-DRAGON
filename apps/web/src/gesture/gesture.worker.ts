@@ -67,19 +67,46 @@ self.onmessage = async (event: MessageEvent<MainToWorkerMessage>) => {
 
   if (msg.type === "init") {
     disposeRecognizer();
-    try {
-      const wasmAbsUrl = new URL(msg.wasmUrl, self.location.origin).href;
-      const modelAbsUrl = new URL(msg.modelUrl, self.location.origin).href;
-      const fileset = await FilesetResolver.forVisionTasks(wasmAbsUrl, true);
-      recognizer = await GestureRecognizer.createFromOptions(fileset, {
+    const wasmAbsUrl = new URL(msg.wasmUrl, self.location.origin).href;
+    const modelAbsUrl = new URL(msg.modelUrl, self.location.origin).href;
+
+    const createWithDelegate = async (
+      fileset: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>,
+      delegate: "CPU" | "GPU",
+    ) =>
+      GestureRecognizer.createFromOptions(fileset, {
         baseOptions: {
           modelAssetPath: modelAbsUrl,
-          delegate: msg.delegate,
+          delegate,
         },
         runningMode: "VIDEO",
         numHands: 2,
       });
-      post({ type: "ready", delegate: msg.delegate });
+
+    try {
+      const fileset = await FilesetResolver.forVisionTasks(wasmAbsUrl, true);
+      if (msg.delegate === "GPU") {
+        try {
+          recognizer = await createWithDelegate(fileset, "GPU");
+          post({ type: "ready", delegate: "GPU", fellBackFromGpu: false });
+          return;
+        } catch (gpuErr) {
+          disposeRecognizer();
+          const reason =
+            gpuErr instanceof Error ? gpuErr.message : "GPU delegate initialization failed";
+          recognizer = await createWithDelegate(fileset, "CPU");
+          post({
+            type: "ready",
+            delegate: "CPU",
+            fellBackFromGpu: true,
+            fallbackReason: reason,
+          });
+          return;
+        }
+      }
+
+      recognizer = await createWithDelegate(fileset, "CPU");
+      post({ type: "ready", delegate: "CPU", fellBackFromGpu: false });
     } catch (err) {
       disposeRecognizer();
       post({

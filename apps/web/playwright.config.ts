@@ -38,6 +38,9 @@ export default defineConfig({
         ...devices["Pixel 7"],
         channel: "chrome",
         viewport: { width: 360, height: 800 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
       },
     },
     {

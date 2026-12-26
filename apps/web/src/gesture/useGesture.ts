@@ -320,6 +320,11 @@ export function useGesture({
             inFlightRef.current = false;
             clearWatchdog();
             cameraManager.setConsumerStatus("active", null);
+            if (msg.fellBackFromGpu) {
+              useGestureStore
+                .getState()
+                .setLastGesture(null, `GPU unavailable — fell back to CPU (${msg.delegate})`);
+            }
             pumpFrameRef.current();
             return;
           }
