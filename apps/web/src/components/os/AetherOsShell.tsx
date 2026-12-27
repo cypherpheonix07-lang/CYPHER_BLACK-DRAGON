@@ -293,6 +293,8 @@ export function AetherOsShell({
               aria-label={cameraLive ? "Stop live camera immediately" : "Toggle gesture mode"}
               aria-pressed={gestureModeEnabled || cameraLive}
               data-testid="camera-live-chip"
+              data-camera-status={cameraStatus}
+              data-camera-live={cameraLive ? "1" : "0"}
               className="aether-mono aether-os-focus inline-flex min-h-[34px] shrink-0 items-center gap-1.5 border px-2 py-1 text-[9px] tracking-[0.1em]"
               style={{
                 borderColor: cameraLive

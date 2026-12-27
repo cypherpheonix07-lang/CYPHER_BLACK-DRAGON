@@ -382,7 +382,8 @@ test.describe("AETHER Cognitive OS E2E", () => {
       if (orig) navigator.mediaDevices.getUserMedia = orig;
     });
     await page.getByRole("button", { name: /START GESTURE/i }).click();
-    await expect(page.getByTestId("camera-live-chip")).toContainText("CAMERA LIVE");
+    await expect(page.getByTestId("camera-live-chip")).toContainText("CAMERA LIVE", { timeout: 15_000 });
+    await expect(page.getByTestId("camera-live-chip")).toHaveAttribute("data-camera-live", "1");
     await expect(page.getByTestId("camera-preview-pip")).toBeVisible();
 
     // Hide camera preview while keeping gesture tracking active
@@ -395,6 +396,7 @@ test.describe("AETHER Cognitive OS E2E", () => {
     await expect(page.getByTestId("camera-preview-pip")).toHaveAttribute("data-visible", "1");
     await page.keyboard.press("Control+Shift+g");
     await expect(page.getByTestId("camera-live-chip")).not.toContainText("CAMERA LIVE");
+    await expect(page.getByTestId("camera-live-chip")).toHaveAttribute("data-camera-live", "0");
 
     // 3. Unavailable camera API
     await page.evaluate(() => {

@@ -9,6 +9,12 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     trace: "on-first-retry",
   },
+  webServer: {
+    command: "npm run preview",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: !process.env.CI,
+    timeout: 45_000,
+  },
   projects: [
     {
       name: "chrome-1920x1080",

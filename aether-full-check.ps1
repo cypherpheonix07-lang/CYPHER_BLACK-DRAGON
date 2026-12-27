@@ -188,40 +188,15 @@ if (!$SkipPlaywrightInstall) {
 }
 
 if (Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue) {
-    throw 'Port 4173 is already in use.'
+    Write-Host 'Note: Port 4173 is already listening; Playwright webServer will reuse it locally.'
 }
 
-$viteBin = Join-Path $webModules 'vite\bin\vite.js'
-$quotedViteBin = '"' + $viteBin + '"'
-$preview = Start-Process -FilePath 'node' -ArgumentList @($quotedViteBin, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort') -WorkingDirectory $webPath -PassThru -WindowStyle Hidden
+Push-Location -LiteralPath $webPath
 try {
-    $ready = $false
-    for ($i = 0; $i -lt 45 -and !$ready; $i++) {
-        if ($preview.HasExited) {
-            throw 'Vite preview exited unexpectedly.'
-        }
-        try {
-            $null = Invoke-WebRequest -Uri 'http://127.0.0.1:4173' -UseBasicParsing -TimeoutSec 2
-            $ready = $true
-        } catch {
-            Start-Sleep -Seconds 1
-        }
-    }
-    if (!$ready) {
-        throw 'Vite preview failed to start.'
-    }
-
-    Push-Location -LiteralPath $webPath
-    try {
-        & npx.cmd playwright test
-        Assert-LastExit 'Playwright E2E tests failed.'
-    } finally {
-        Pop-Location
-    }
+    & npx.cmd playwright test --workers=2 --reporter=line
+    Assert-LastExit 'Playwright E2E tests failed.'
 } finally {
-    if ($preview -and !$preview.HasExited) {
-        Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
-    }
+    Pop-Location
 }
 
 # 8. Optional Tauri Rust check
