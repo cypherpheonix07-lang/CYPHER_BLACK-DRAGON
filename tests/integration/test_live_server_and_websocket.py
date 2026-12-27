@@ -14,6 +14,7 @@ import uvicorn
 import websockets
 
 import services.aether_core.app as aether_app_module
+import services.aether_core.vision.gesture_engine as gesture_engine_module
 from services.aether_core.app import create_app
 from services.aether_core.config import Settings
 from services.aether_core.db.base import close_db, get_session_factory, init_db
@@ -70,6 +71,13 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(
     )
     (assets_dir / "app.test.js").write_text("window.__AETHER_TEST__ = true;", encoding="utf-8")
     monkeypatch.setattr(aether_app_module, "BASE_DIR", tmp_path)
+    isolated_model_path = tmp_path / "custom_gesture_model.json"
+    monkeypatch.setattr(gesture_engine_module, "CUSTOM_MODEL_PATH", isolated_model_path)
+    monkeypatch.setattr(
+        gesture_engine_module.gesture_engine,
+        "custom_model",
+        gesture_engine_module.CustomGestureModel(),
+    )
 
     app = create_app(cfg)
     port = _free_port()
@@ -142,6 +150,7 @@ async def test_live_uvicorn_spa_websocket_and_gesture_studio(
 
             tr = await hc.post(f"{base_url}/api/v1/gestures/train", headers=headers)
             assert tr.status_code == 200
+            assert isolated_model_path.exists()
             assert tr.json()["accuracy"] >= 0.9
 
             cl = await hc.post(f"{base_url}/api/v1/gestures/classify", headers=headers, json={"landmarks": _hand(True)})

@@ -1,4 +1,4 @@
-"""Complete 30-entity SQLAlchemy 2.0 ORM schema for AETHER."""
+"""Complete 33-entity SQLAlchemy 2.0 ORM schema for AETHER."""
 
 from __future__ import annotations
 
