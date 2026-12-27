@@ -1,8 +1,9 @@
 name: AETHER Security & Secret Scan
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, "feat/**", "feature/**"]
   pull_request:
     branches: [main, master]
 

@@ -41,6 +41,9 @@ jobs:
           python -m pip install -e ".[dev]"
           npm --prefix apps/web ci
 
+      - name: Verify vendored gesture model SHA-256
+        run: (cd apps/web/public/models && tr -d '\r' < SHA256SUMS.txt | sha256sum -c -)
+
       - name: Build & verify SPA bundle
         run: |
           npm --prefix apps/web run build
@@ -55,9 +58,9 @@ jobs:
         run: |
           mkdir -p release_bundle
           tar -czf release_bundle/aether-web-dist.tar.gz -C apps/web/dist .
-          sha256sum release_bundle/aether-web-dist.tar.gz > release_bundle/SHA256SUMS.txt
+          (cd release_bundle && sha256sum aether-web-dist.tar.gz > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
-      - name: Upload signed release bundle
+      - name: Upload checksummed release bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: aether-release-bundle
@@ -74,4 +77,4 @@ jobs:
       - name: Confirm manual approval & rollback instructions
         run: |
           echo "Production release approved for deployment."
-          echo "Rollback procedure: re-deploy previous release artifact archive matching verified SHA-256 in release_bundle/SHA256SUMS.txt."
+          echo "Rollback procedure: re-deploy previous release artifact archive matching verified SHA-256 in SHA256SUMS.txt (aether-release-bundle)."
