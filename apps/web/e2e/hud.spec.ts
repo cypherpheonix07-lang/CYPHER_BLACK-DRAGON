@@ -289,7 +289,6 @@ test.describe("AETHER Cognitive OS E2E", () => {
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await installCognitiveOsMocks(page);
-    await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
 
     const panel = page.locator('[data-gesture-target="panel-commands"]');
@@ -348,7 +347,6 @@ test.describe("AETHER Cognitive OS E2E", () => {
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await installCognitiveOsMocks(page);
-    await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
 
     // 1. Denied permission -> never leaves CAMERA LIVE on
@@ -477,7 +475,6 @@ test.describe("AETHER Cognitive OS E2E", () => {
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await installCognitiveOsMocks(page);
-    await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
 
     // Capture preset toggles between balanced (320×240 · 1H) and two-hand (640×480 · 2H)
