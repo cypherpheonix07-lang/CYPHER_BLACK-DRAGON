@@ -1,5 +1,7 @@
 # AETHER — Cinematic 3D AI Welcome & Command Centre Implementation
 
+> **Historical snapshot (`2026-12-23`):** Documents the `feat/aether-cinematic-command-centre` milestone (`8f4a8aa`). The default palette and typography later transitioned to the `holo` Obsidian Holographic Command Centre (`Inter`/`JetBrains Mono`), and ElevenLabs TTS & Instant Voice Cloning were integrated on `2026-12-25` (`13ea3f0`). See root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
+
 ## Overview
 
 The primary entry experience for `apps/web` has been reconstructed from the authentication-gated login screen (`OsAuthScreen.tsx`) into a JARVIS-inspired cinematic **Welcome-Home Experience** backed by a custom, state-driven **3D AI Core** (`apps/web/src/three/core/`) and a precision-engineered **obsidian, midnight navy, and electric cyan Command Centre**.
@@ -35,7 +37,7 @@ The primary entry experience for `apps/web` has been reconstructed from the auth
 ### 5. Honest Integration Status
 - **Ollama:** Reflected from real backend `/api/v1/providers/health` probe (`ONLINE` / `OFFLINE`).
 - **OmniRoute:** Not installed in this repository — displayed honestly as `UNCONFIGURED`.
-- **ElevenLabs:** Not configured in this repository — displayed honestly as `UNCONFIGURED`, falling back to local TTS / browser Web Speech API based on `/api/v1/voice/capabilities`.
+- **ElevenLabs:** *Superseded (`2026-12-25`):* At the time of this snapshot ElevenLabs was not configured; TTS & Instant Voice Cloning were subsequently integrated in `13ea3f0` (`services/aether_core/voice/elevenlabs.py`), with live calls still gated on `ELEVENLABS_API_KEY` (and optional `ELEVENLABS_AGENT_ID`/`ELEVENLABS_VOICE_ID`) in `.env`.
 - **System telemetry:** Driven strictly by live `psutil` WebSocket frames (`NO FEED` / `N/A` when unavailable).
 
 ### 6. Verification

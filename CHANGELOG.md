@@ -1,10 +1,15 @@
 # Changelog
 
-All notable changes to **AETHER — Cognitive Operating System** are recorded here in reverse chronological order, derived from Git history on `feat/holo-command-centre` (`ded476f`).
+All notable changes to **AETHER — Cognitive Operating System** are recorded here in reverse chronological order, derived from Git history on `feat/holo-command-centre` (`e5ecdd7`).
 
 ## [Unreleased] — `feat/holo-command-centre`
 
+### Fixed
+- `e5ecdd7` (2026-12-27): Added Playwright `webServer` configuration and `camera-live-chip` diagnostics (`apps/web/playwright.config.ts`, `apps/web/e2e/hud.spec.ts`, `apps/web/src/components/os/AetherOsShell.tsx`, `aether-full-check.ps1`).
+
 ### Added
+- `aeb068e` (2026-12-27): Hardened camera lease arbitration, added immersive mode (`useImmersiveMode.ts`), explicit `CameraConsentModal.tsx`, expanded core states and unit/E2E tests, and added `aether-full-check.ps1` (22 files, +1,116/-47).
+- `ac09021` (2026-12-26): Added `docs/architecture/PROGRAMMING_LANGUAGES.md` and root `CHANGELOG.md` (2 files, +76).
 - `ded476f` (2026-12-26): Expanded Playwright E2E coverage (camera denied/unavailable/granted fake stream, PiP toggle, `Ctrl+Shift+G` stop, command bar dispatch, `OPEN_PALM` interrupt, T0/T2 gesture boundaries) and added automatic `GPU -> CPU` fallback in the MediaPipe gesture worker.
 - `eaf3938` (2026-12-26): Implemented the `holo` Obsidian Holographic Command Centre design system, unified on-device MediaPipe `GestureRecognizer` engine (`CameraManager`, ES module worker, One Euro filter, risk-tier dispatcher, 5 s voice+gesture target buffer, mirrored PiP skeleton preview), self-hosted `Inter`/`JetBrains Mono` fonts, vendored MediaPipe `0.10.35` WASM + local `gesture_recognizer.task` model, offline Tauri CSP, and WebSocket `Origin` allowlist security check.
 

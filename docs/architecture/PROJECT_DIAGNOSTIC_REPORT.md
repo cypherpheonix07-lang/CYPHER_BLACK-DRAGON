@@ -1,5 +1,7 @@
 # AETHER — Project Diagnostic Report
 
+> **Historical snapshot (`2026-12-09`):** Captured prior to the `42ddabc` reorganization (`main.py` moved to `backend/integration_server.py`) and the `holo` Command Centre (`apps/web` runs **React 19**, not React 18; `JarvisHudRoot` and `LegacyWorkspace` were superseded). See root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
+
 **Date:** 2026-12-09
 **Workspace:** `c:\Users\Phanindra\OneDrive\Desktop\CODING PROJECTS\CYPHER-BLACK_DRAGON`
 

@@ -2,7 +2,7 @@
 
 **A**utonomous **E**nvironment for **T**echnology, **H**uman **E**ngagement & **R**esponse.
 
-Built with a **Python-first 3.14 multimodal backend** (`backend/aether/main.py` & `services/aether_core`) and a **Spatial Tactical HUD frontend** (`apps/web`: React 19 + TypeScript + Vite + Tailwind + Framer Motion + Three.js + Zustand + TanStack Query) styled directly from the 7 tactical HUD visual references.
+Built with a **Python-first 3.14 multimodal backend** (`backend/aether/main.py` & `services/aether_core`) and a **Holographic Command Centre frontend** (`apps/web`: React 19 + TypeScript + Vite + Tailwind + Framer Motion + Three.js + Zustand + TanStack Query, 32 routed hash modules in `apps/web/src/app/router.ts`).
 
 ## One-Step Launch (Windows Command Prompt or PowerShell)
 - **Windows Command Prompt (`cmd.exe`) or Explorer:**
@@ -24,23 +24,24 @@ Built with a **Python-first 3.14 multimodal backend** (`backend/aether/main.py` 
 
 ## Architecture Highlights
 - **Holographic Command Centre (`apps/web`):** `holo` obsidian design system (`#060B14` canvas, `#0E1726` surface, `#16243A` raised, `#3FD8FF` operator accent, `#A27BFF` AI accent, `#93E278` ok, `#FF9B2A` warn, `#FF4766` crit), self-hosted `Inter` & `JetBrains Mono`, reactive 3D AETHER neural core (`apps/web/src/three/core/`), on-device MediaPipe `0.10.35` Web Worker gesture control (`apps/web/src/gesture/`), live Windows hardware telemetry, Zustand state, and TanStack Query diagnostics.
-- **Python Intelligence & Adaptive Resources (`services/aether_core/ai`, `system`):** Compiled `LangGraph` stateful agent orchestration across 10 specialized agents, multi-provider adapters (`OpenAI`, `Gemini`, `Anthropic`, `Ollama`, `LOCAL_OFFLINE`), 128-D local vector RAG memory, and `AdaptiveResourceManager` (`psutil` + `ONNX Runtime`).
+- **Python Intelligence & Adaptive Resources (`services/aether_core/ai`, `system`):** Compiled `LangGraph` stateful agent orchestration across 11 seeded specialized agents, multi-provider adapters (`OpenAI`, `Gemini`, `Anthropic`, `Ollama`, `LOCAL_OFFLINE`), 128-D local vector RAG memory, and `AdaptiveResourceManager` (`psutil` + `ONNX Runtime`).
 - **Identity & AETHER Sentinel (`services/aether_core/security`, `vision`):** Argon2id password hashing, FIDO2/WebAuthn passkeys, AES-256-GCM encrypted local face descriptors (raw images discarded), centralized `CameraManager`, and an 8-second configurable auto-lock state machine enforced independently on the backend (`423 Locked`).
-- **Voice & Motion (`services/aether_core/voice`, `vision/gesture_engine.py`):** Modular `AudioDeviceManager`, NumPy VAD, structured `{intent, entities, requires_confirmation}` parser, `Piper TTS` / Windows `pyttsx3`, `faster-whisper` STT adapter (gracefully gated by host RAM & App Control policy), 21-landmark hand geometry, and a real NumPy/SciPy Custom Gesture Training Studio with LOOCV accuracy & confusion matrix.
+- **Voice & Motion (`services/aether_core/voice`, `vision/gesture_engine.py`):** Modular `AudioDeviceManager`, NumPy VAD, structured `{intent, entities, requires_confirmation}` parser, `Piper TTS` / Windows `pyttsx3`, `faster-whisper` STT adapter (gracefully gated by host RAM & App Control policy), 21-landmark hand geometry, and a real NumPy Custom Gesture Training Studio with LOOCV accuracy & confusion matrix.
 - **Integrations, Devices & Automation:** Real Google OAuth2 (Gmail & Calendar), Home Assistant REST & MQTT gateways, explicitly badged `[SIMULATED]` smart home sandbox, `TRIGGER -> CONDITION -> AI -> ACTION` automation workflows, paired loopback Windows Companion (`127.0.0.1:8421`), and Tauri 2 shell scaffold (`apps/desktop/src-tauri`).
 
 ## Repository Layout
 - **`apps/web/`** — React 19 + TypeScript + Vite + Three.js Command Centre & 3D AI Core (`src/three/core/`, `src/three/scenes/`, `src/three/shared/`, `src/components/auth/`, `src/components/command-centre/`, `src/components/voice/`, `src/components/welcome/`)
 - **`apps/desktop/`** — Tauri 2 desktop shell scaffold
 - **`backend/`** — FastAPI launcher (`backend/aether/main.py`), provider validation adapters, and standalone integration test server (`backend/integration_server.py`)
-- **`services/aether_core/`** — Core FastAPI app, SQLAlchemy/Alembic DB, AI orchestration, security, vision, and voice (including ElevenLabs TTS & Instant Voice Cloning)
+- **`services/aether_core/`** — Core FastAPI app (`0.2.0`), SQLAlchemy/Alembic DB (33 ORM tables; initial migration `b297abdbe239` creates 30, with `provider_test_runs`, `github_repo_bookmarks`, and `project_workspace_items` created via `init_db`), AI orchestration, security, vision, and voice (including ElevenLabs TTS & Instant Voice Cloning)
 - **`docs/`** — Consolidated documentation ([docs/README.md](docs/README.md))
-- **`scripts/`**, **`infrastructure/`**, **`evals/`**, **`tests/`** — Tooling, Docker/Mosquitto configs, AI evaluation sets, and test suites
+- **`scripts/`**, **`infrastructure/`**, **`evals/`**, **`tests/`** — Tooling, Docker/Mosquitto configs, AI evaluation sets, and test suites (`aether-full-check.ps1` runs the full CI-parity local check including Playwright E2E)
 
 ## Verification Commands
 ```bat
+.\aether-full-check.ps1
 .\.venv\Scripts\python.exe -m pytest tests -v
-.\.venv\Scripts\ruff.exe check --select E4,E7,E9,F services backend tests
+.\.venv\Scripts\ruff.exe check --select E4,E7,E9,F backend services tests scripts
 .\.venv\Scripts\python.exe -m mypy --ignore-missing-imports backend services/aether_core
 npm --prefix apps/web run test && npm --prefix apps/web run build
 ```
