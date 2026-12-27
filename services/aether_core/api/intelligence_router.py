@@ -1,4 +1,4 @@
-"""AETHER Intelligence router: AI chat, multi-model providers, 10 agents, approvals, and vector memory."""
+"""AETHER Intelligence router: AI chat, multi-model providers, 11 agents, approvals, and vector memory."""
 
 from __future__ import annotations
 

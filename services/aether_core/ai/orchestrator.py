@@ -1,4 +1,4 @@
-"""Multi-model routing, RAG context assembly, and 10-agent task orchestrator."""
+"""Multi-model routing, RAG context assembly, and 11-agent task orchestrator."""
 
 from __future__ import annotations
 

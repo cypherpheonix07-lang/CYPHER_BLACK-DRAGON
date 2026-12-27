@@ -40,7 +40,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 
 OPENAI_TEST_MODEL = os.getenv("OPENAI_TEST_MODEL", "gpt-5.5").strip() or "gpt-5.5"
-GEMINI_TEST_MODEL = os.getenv("GEMINI_TEST_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+GEMINI_TEST_MODEL = os.getenv("GEMINI_TEST_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 APP_ENV = os.getenv("APP_ENV", "development").strip() or "development"
 
 ALLOWED_ORIGINS = [
