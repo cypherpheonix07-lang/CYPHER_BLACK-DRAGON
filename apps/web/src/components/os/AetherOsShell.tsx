@@ -12,8 +12,10 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Maximize2,
   Menu,
   Mic,
+  Minimize2,
   Moon,
   RotateCcw,
   Settings,
@@ -29,7 +31,9 @@ import {
 } from "../../stores/aetherThemeStore";
 import type { WsConnectionStatus } from "../../services/realtime/connectionManager";
 import { cameraManager } from "../../gesture/cameraManager";
+import { useImmersiveMode } from "../../hooks/useImmersiveMode";
 import { useGestureStore } from "../../stores/gestureStore";
+import { useHudStore } from "../../stores/hudStore";
 import type { ModuleId, ProviderHealthSnapshot, SentinelState, UserProfileInfo } from "../../types/aether";
 
 export type OsPrimaryTab =
@@ -88,6 +92,8 @@ export function AetherOsShell({
   const cameraLive = useGestureStore((s) => s.cameraLive);
   const cameraStatus = useGestureStore((s) => s.cameraStatus);
   const gestureModeEnabled = useGestureStore((s) => s.gestureModeEnabled);
+  const coreState = useHudStore((s) => s.coreState);
+  const { immersiveMode, toggleImmersive, exitImmersive } = useImmersiveMode();
   const [now, setNow] = useState(() => new Date());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -113,7 +119,10 @@ export function AetherOsShell({
     ("speechSynthesis" in window || "SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
   return (
-    <div className="aether-os-root aether-os-grid-bg relative flex min-h-screen w-full flex-col overflow-x-hidden">
+    <div
+      className={`aether-os-root aether-os-grid-bg relative flex min-h-screen w-full flex-col overflow-x-hidden ${immersiveMode ? "is-immersive" : ""}`}
+      data-immersive={immersiveMode ? "1" : "0"}
+    >
       {/* Screen Corner L-Brackets */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-2 z-30">
         <span
@@ -134,11 +143,13 @@ export function AetherOsShell({
         />
       </div>
 
-      {/* Persistent Top System Bar */}
+      {/* Persistent Top System Bar (collapses to minimal floating strip in Immersive Mode) */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-md"
+        className={`sticky top-0 z-30 ${immersiveMode ? "aether-os-header-immersive" : "backdrop-blur-md"}`}
         style={{
-          backgroundColor: "color-mix(in srgb, var(--os-bg-canvas) 86%, transparent)",
+          backgroundColor: immersiveMode
+            ? "color-mix(in srgb, var(--os-bg-canvas) 82%, transparent)"
+            : "color-mix(in srgb, var(--os-bg-canvas) 86%, transparent)",
           borderBottom: "1px solid rgb(var(--os-border-rgb) / 0.22)",
         }}
       >
@@ -161,10 +172,11 @@ export function AetherOsShell({
                 <span>AETHER OS</span>
               </div>
               <div className="aether-mono text-[9px] tracking-[0.12em]" style={{ color: "var(--os-text-muted)" }}>
-                COGNITIVE OS · {specialistsCount} specialists · {wsStatus}
+                {immersiveMode ? `IMMERSIVE · ${coreState}` : `COGNITIVE OS · ${specialistsCount} specialists · ${wsStatus}`}
               </div>
             </button>
 
+            {!immersiveMode && (
             <nav aria-label="Primary Cognitive OS Navigation" className="hidden items-center gap-0.5 lg:flex">
               {PRIMARY_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -196,6 +208,7 @@ export function AetherOsShell({
                 );
               })}
             </nav>
+            )}
           </div>
 
           {/* Right System Instrumentation & Controls */}
@@ -234,6 +247,31 @@ export function AetherOsShell({
                 {voiceSupported ? "VOICE" : "NO MIC"}
               </span>
             </div>
+
+            {/* Explicit Immersive Mode Toggle — never auto-enables camera or mic */}
+            <button
+              type="button"
+              onClick={() => void (immersiveMode ? exitImmersive() : toggleImmersive())}
+              aria-label={immersiveMode ? "Exit immersive mode" : "Enter immersive mode"}
+              aria-pressed={immersiveMode}
+              data-testid="immersive-toggle-btn"
+              title={immersiveMode ? "Exit Immersive Mode (Esc)" : "Enter Immersive Full-Screen Mode"}
+              className="aether-mono aether-os-focus inline-flex min-h-[34px] shrink-0 items-center gap-1.5 border px-2 py-1 text-[9px] tracking-[0.1em]"
+              style={{
+                borderColor: immersiveMode
+                  ? "rgb(var(--os-ai-rgb) / 0.72)"
+                  : "rgb(var(--os-border-rgb) / 0.28)",
+                backgroundColor: immersiveMode
+                  ? "rgb(var(--os-ai-rgb) / 0.14)"
+                  : "var(--os-bg-surface)",
+                color: immersiveMode ? "rgb(var(--os-ai-rgb))" : "var(--os-text-secondary)",
+              }}
+            >
+              {immersiveMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span className="hidden whitespace-nowrap sm:inline">
+                {immersiveMode ? "EXIT IMMERSIVE" : "IMMERSIVE"}
+              </span>
+            </button>
 
             {/* Persistent Camera Privacy Chip — NEVER collapses below 1440px (v2 §5.3) */}
             <button

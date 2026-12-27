@@ -205,7 +205,8 @@ export const cognitiveOsApi = {
 
   dispatchTask: (
     payload: { prompt: string; agent_slug?: string | null; model_identifier?: string },
-    onLocked?: (r: string) => void
+    onLocked?: (r: string) => void,
+    signal?: AbortSignal
   ) =>
     apiRequest<{
       conversation_id: string;
@@ -215,5 +216,5 @@ export const cognitiveOsApi = {
       agent_slug: string;
       task_id: string;
       requires_approval: boolean;
-    }>("/api/v1/ai/tasks", { method: "POST", body: JSON.stringify(payload) }, onLocked),
+    }>("/api/v1/ai/tasks", { method: "POST", body: JSON.stringify(payload), signal }, onLocked),
 };

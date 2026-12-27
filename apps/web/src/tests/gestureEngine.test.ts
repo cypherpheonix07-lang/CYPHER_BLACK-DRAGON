@@ -6,7 +6,7 @@ import { OneEuroFilter1D } from "../gesture/filters";
 import { GESTURE_FIXTURES } from "../gesture/fixtures/gestureFixtures";
 import { VoiceGestureTargetBuffer } from "../gesture/fusion";
 import { GestureStateMachine } from "../gesture/machine";
-import { isGestureEvent, isWorkerToMainMessage } from "../gesture/protocol";
+import { CAPTURE_PRESETS, isGestureEvent, isWorkerToMainMessage } from "../gesture/protocol";
 
 afterEach(() => {
   cameraManager.forceShutdown();
@@ -257,5 +257,47 @@ describe("CameraManager lifecycle & zero-upload privacy guarantee", () => {
 
     // Privacy invariant: zero network uploads occurred during entire camera/gesture flow
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("respects cross-process camera lease arbitration and exposes balanced vs two-hand presets", async () => {
+    expect(CAPTURE_PRESETS.balanced).toMatchObject({ width: 320, height: 240, numHands: 1 });
+    expect(CAPTURE_PRESETS["two-hand"]).toMatchObject({ width: 640, height: 480, numHands: 2 });
+
+    const getUserMedia = vi.fn().mockResolvedValue({
+      getVideoTracks: () => [{ readyState: "live", stop: vi.fn(), addEventListener: vi.fn() }],
+      getTracks: () => [{ readyState: "live", stop: vi.fn(), addEventListener: vi.fn() }],
+    });
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+
+    // Blocked when Python Sentinel/Vision owns device
+    await expect(
+      cameraManager.acquire("gesture", undefined, async () => ({
+        allowed: false,
+        reason: "Camera in use by sentinel",
+      })),
+    ).rejects.toThrow("sentinel");
+    expect(cameraManager.getSnapshot().status).toBe("in_use");
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    // Fails open gracefully when offline arbitration probe throws
+    await cameraManager.acquire("gesture", undefined, async () => {
+      throw new Error("Network unreachable");
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(cameraManager.isLive()).toBe(true);
+    cameraManager.forceShutdown();
+
+    // Privacy race: forceShutdown while arbitration check is pending must never call getUserMedia
+    let resolveLease!: (v: { allowed: boolean }) => void;
+    const pendingLease = new Promise<{ allowed: boolean }>((r) => {
+      resolveLease = r;
+    });
+    const acquirePromise = cameraManager.acquire("gesture", undefined, () => pendingLease);
+    cameraManager.forceShutdown("suspended");
+    resolveLease({ allowed: true });
+    await expect(acquirePromise).rejects.toThrow("cancelled");
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(cameraManager.isLive()).toBe(false);
+    expect(cameraManager.getSnapshot().consumers).toEqual([]);
   });
 });

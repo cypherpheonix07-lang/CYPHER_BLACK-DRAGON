@@ -24,10 +24,11 @@ import {
 import type { ReactNode } from "react";
 import { ApprovalDecisionCard } from "../os/AffectAgentCards";
 import { OsSparkline } from "../os/OsCharts";
+import { CameraConsentModal } from "../gesture/CameraConsentModal";
 import { CameraPreviewPip } from "../gesture/CameraPreviewPip";
 import { GestureReticle } from "../gesture/GestureReticle";
 import { useGesture } from "../../gesture/useGesture";
-import type { GestureEvent } from "../../gesture/protocol";
+import { CAPTURE_PRESETS, type GestureEvent } from "../../gesture/protocol";
 import { useGestureStore } from "../../stores/gestureStore";
 import { cognitiveOsApi, type AgentListResponse, type OverviewResponse, type UsageSummaryResponse } from "../../services/cognitiveOsApi";
 import { apiRequest, getStoredToken } from "../../services/api";
@@ -248,6 +249,9 @@ export function CommandCentre({
   const [audioLevel, setAudioLevel] = useState(0);
   const [pulseKey, setPulseKey] = useState(0);
   const [recentlyCompleted, setRecentlyCompleted] = useState(false);
+  const [assistantEngaged, setAssistantEngaged] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [lastResponse, setLastResponse] = useState<{ text: string; provider: string; agent: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [executionMode, setExecutionMode] = useState<"LOCAL" | "CLOUD">("LOCAL");
@@ -269,6 +273,7 @@ export function CommandCentre({
   const requestAbortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
   const completedTimerRef = useRef<number | null>(null);
+  const interruptedTimerRef = useRef<number | null>(null);
   const voiceModeRef = useRef<"idle" | "listening" | "processing" | "speaking">("idle");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -301,6 +306,9 @@ export function CommandCentre({
       if (completedTimerRef.current !== null) {
         window.clearTimeout(completedTimerRef.current);
       }
+      if (interruptedTimerRef.current !== null) {
+        window.clearTimeout(interruptedTimerRef.current);
+      }
       stopActiveAudio();
     };
   }, []);
@@ -308,6 +316,7 @@ export function CommandCentre({
   const agentStoreState = useAgentStore((s) => s.state);
   const storeWsStatus = useHudStore((s) => s.wsStatus);
   const storeProviders = useHudStore((s) => s.providerHealth);
+  const immersiveMode = useHudStore((s) => s.immersiveMode);
   const effectiveWsStatus = wsStatus !== "disconnected" ? wsStatus : storeWsStatus;
   const effectiveProviders = providerHealth.length > 0 ? providerHealth : storeProviders;
 
@@ -399,6 +408,8 @@ export function CommandCentre({
 
     const triggeredByVoice = voiceModeRef.current === "listening";
     abortRef.current = false;
+    setInterrupted(false);
+    setAssistantEngaged(true);
     requestAbortRef.current?.abort();
     const ctrl = new AbortController();
     requestAbortRef.current = ctrl;
@@ -410,7 +421,8 @@ export function CommandCentre({
     try {
       const res = await cognitiveOsApi.dispatchTask(
         { prompt: finalPrompt, model_identifier: "auto" },
-        onLockedError
+        onLockedError,
+        ctrl.signal
       );
       if (abortRef.current || ctrl.signal.aborted) return;
       setLastResponse({
@@ -483,6 +495,9 @@ export function CommandCentre({
       }
       await loadAll();
     } catch (err) {
+      if (ctrl.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+        return;
+      }
       setError(err instanceof Error ? err.message : "Command dispatch failed.");
       setVoiceMode("idle");
     } finally {
@@ -496,6 +511,14 @@ export function CommandCentre({
     requestAbortRef.current = null;
     setDispatching(false);
     setVoiceMode("idle");
+    setInterrupted(true);
+    if (interruptedTimerRef.current !== null) {
+      window.clearTimeout(interruptedTimerRef.current);
+    }
+    interruptedTimerRef.current = window.setTimeout(() => {
+      interruptedTimerRef.current = null;
+      setInterrupted(false);
+    }, 2200);
     stopActiveAudio();
     setInterruptSeq((k) => k + 1);
   }, []);
@@ -512,7 +535,9 @@ export function CommandCentre({
         handleStopGeneration();
       },
       onSwipeNavigate: (direction: "left" | "right") => {
-        const curIdx = PRIMARY_HUB_ORDER.indexOf("command-centre");
+        const active = useHudStore.getState().activeModule;
+        const foundIdx = PRIMARY_HUB_ORDER.indexOf(active);
+        const curIdx = foundIdx >= 0 ? foundIdx : 0;
         const nextIdx =
           direction === "right"
             ? (curIdx + 1) % PRIMARY_HUB_ORDER.length
@@ -536,9 +561,33 @@ export function CommandCentre({
     handlers: gestureHandlers,
   });
 
+  const requestToggleGesture = () => {
+    const state = useGestureStore.getState();
+    if (state.gestureModeEnabled || state.cameraLive) {
+      gesture.stopGesture("Standby");
+      return;
+    }
+    if (state.consentAckThisSession) {
+      void gesture.startGesture();
+    } else {
+      setConsentModalOpen(true);
+    }
+  };
+
   // Wire top-bar Gesture / Stop Camera events & Playwright E2E gesture injection event
   useEffect(() => {
-    const onToggle = () => void gesture.toggleGesture();
+    const onToggle = () => {
+      const state = useGestureStore.getState();
+      if (state.gestureModeEnabled || state.cameraLive) {
+        gesture.stopGesture("Standby");
+        return;
+      }
+      if (state.consentAckThisSession) {
+        void gesture.startGesture();
+      } else {
+        setConsentModalOpen(true);
+      }
+    };
     const onStop = () => gesture.stopGesture("Stopped from header");
     const onInject = (ev: Event) => {
       const detail = (ev as CustomEvent<GestureEvent>).detail;
@@ -561,11 +610,14 @@ export function CommandCentre({
         agentState: agentStoreState,
         wsStatus: effectiveWsStatus,
         voiceMode,
+        assistantEngaged,
+        pendingApprovalsCount: overview?.fleet.pending_approvals ?? 0,
+        interrupted,
         recentlyCompleted,
         hasError: Boolean(error && isAuthenticated),
         isOffline: !isAuthenticated && effectiveWsStatus === "disconnected",
       }),
-    [coreState, agentStoreState, effectiveWsStatus, voiceMode, recentlyCompleted, error, isAuthenticated]
+    [coreState, agentStoreState, effectiveWsStatus, voiceMode, assistantEngaged, overview?.fleet.pending_approvals, interrupted, recentlyCompleted, error, isAuthenticated]
   );
 
   const specialists = (agentsData?.agents ?? []).filter((a) => a.specialist_role !== "SPECIALIST");
@@ -596,7 +648,21 @@ export function CommandCentre({
     .toUpperCase();
 
   return (
-    <div className="aether-cc-root">
+    <div
+      className={`aether-cc-root ${immersiveMode ? "is-immersive" : ""}`}
+      data-immersive={immersiveMode ? "1" : "0"}
+    >
+      <CameraConsentModal
+        open={consentModalOpen}
+        onCancel={() => setConsentModalOpen(false)}
+        onConfirm={(dontShowAgain) => {
+          if (dontShowAgain) {
+            gestureStore.setConsentAckThisSession(true);
+          }
+          setConsentModalOpen(false);
+          void gesture.startGesture();
+        }}
+      />
       {/* Compact Command-Centre Status Strip */}
       <div className="aether-cc-heading">
         <div>
@@ -614,6 +680,22 @@ export function CommandCentre({
         </div>
 
         <div className="aether-cc-heading-meta">
+          <div className="mb-1.5 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              data-testid="engage-assistant-btn"
+              aria-pressed={assistantEngaged}
+              onClick={() => {
+                setInterrupted(false);
+                setAssistantEngaged((prev) => !prev);
+                setPulseKey((k) => k + 1);
+              }}
+              className={`aether-engage-btn aether-os-focus ${assistantEngaged ? "is-engaged" : ""}`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>{assistantEngaged ? "ASSISTANT ENGAGED" : "ENGAGE ASSISTANT"}</span>
+            </button>
+          </div>
           <div className="aether-cc-live-state">
             <span className={`aether-cc-dot ${telemetry ? "is-live" : isAuthenticated ? "is-warn" : "is-idle"}`} />
             <span>
@@ -951,7 +1033,7 @@ export function CommandCentre({
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => void gesture.toggleGesture()}
+                  onClick={requestToggleGesture}
                   className="aether-mono aether-os-focus inline-flex items-center gap-1 border px-2 py-1 text-[9px]"
                   style={{
                     borderColor: gestureStore.gestureModeEnabled
@@ -964,6 +1046,23 @@ export function CommandCentre({
                 >
                   <Hand className="h-3 w-3" />
                   <span>{gestureStore.gestureModeEnabled ? "STOP TRACKING" : "START GESTURE"}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="capture-preset-btn"
+                  onClick={() =>
+                    gestureStore.setCapturePreset(
+                      gestureStore.capturePreset === "balanced" ? "two-hand" : "balanced"
+                    )
+                  }
+                  className="aether-mono aether-os-focus border px-2 py-1 text-[9px]"
+                  style={{
+                    borderColor: "rgb(var(--os-border-rgb) / 0.3)",
+                    color: "var(--os-text-secondary)",
+                  }}
+                  title="Switch camera resolution and max tracked hands"
+                >
+                  {CAPTURE_PRESETS[gestureStore.capturePreset].label}
                 </button>
                 <button
                   type="button"

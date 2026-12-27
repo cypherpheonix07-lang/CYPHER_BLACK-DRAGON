@@ -362,10 +362,21 @@ test.describe("AETHER Cognitive OS E2E", () => {
       };
     });
     await page.getByRole("button", { name: /START GESTURE/i }).click();
+    // Privacy modal MUST appear first — Cancel keeps camera off
+    await expect(page.getByTestId("camera-consent-modal")).toBeVisible();
+    await page.getByTestId("camera-consent-cancel").click();
+    await expect(page.getByTestId("camera-consent-modal")).toBeHidden();
+    await expect(page.getByTestId("camera-live-chip")).not.toContainText("CAMERA LIVE");
+
+    // Re-open, check "Don't show again this session" + Allow -> triggers denied browser path
+    await page.getByRole("button", { name: /START GESTURE/i }).click();
+    await expect(page.getByTestId("camera-consent-modal")).toBeVisible();
+    await page.getByTestId("camera-consent-dont-show").check();
+    await page.getByTestId("camera-consent-allow").click();
     await expect(page.getByText("PERMISSION REQUIRED").first()).toBeVisible();
     await expect(page.getByTestId("camera-live-chip")).not.toContainText("CAMERA LIVE");
 
-    // 2. Restore fake stream -> granted -> CAMERA LIVE + PiP hide/show + STOP CAMERA
+    // 2. Restore fake stream -> granted -> modal skipped for this session -> CAMERA LIVE + PiP hide/show + STOP CAMERA
     await page.evaluate(() => {
       const orig = (window as unknown as { __origGetUserMedia__?: typeof navigator.mediaDevices.getUserMedia }).__origGetUserMedia__;
       if (orig) navigator.mediaDevices.getUserMedia = orig;
@@ -455,6 +466,39 @@ test.describe("AETHER Cognitive OS E2E", () => {
         }),
       );
     });
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("toggles immersive mode with Escape exit (no auto-camera), engage assistant, and capture preset", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await installCognitiveOsMocks(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+
+    // Capture preset toggles between balanced (320×240 · 1H) and two-hand (640×480 · 2H)
+    const presetBtn = page.getByTestId("capture-preset-btn");
+    await expect(presetBtn).toContainText("BALANCED");
+    await presetBtn.click();
+    await expect(presetBtn).toContainText("TWO-HAND");
+
+    // Explicit Engage Assistant button toggles aria-pressed cleanly
+    const engageBtn = page.getByTestId("engage-assistant-btn");
+    await expect(engageBtn).toHaveAttribute("aria-pressed", "false");
+    await engageBtn.click();
+    await expect(engageBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(engageBtn).toContainText("ASSISTANT ENGAGED");
+
+    // Enter Immersive Mode -> camera MUST stay OFF; Escape exits cleanly
+    const immBtn = page.getByTestId("immersive-toggle-btn");
+    await immBtn.click();
+    await expect(page.locator(".aether-os-root")).toHaveAttribute("data-immersive", "1");
+    await expect(page.getByTestId("camera-live-chip")).not.toContainText("CAMERA LIVE");
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".aether-os-root")).toHaveAttribute("data-immersive", "0");
 
     expect(pageErrors).toEqual([]);
   });

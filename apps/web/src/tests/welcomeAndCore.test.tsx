@@ -16,9 +16,12 @@ describe("AETHER Cinematic Welcome & 3D Core State Machine", () => {
     expect(resolveAetherCoreState({ coreState: "PROCESSING" })).toBe("PROCESSING");
     expect(resolveAetherCoreState({ recentlyCompleted: true })).toBe("COMPLETED");
     expect(resolveAetherCoreState({ isOffline: true })).toBe("OFFLINE");
+    expect(resolveAetherCoreState({ assistantEngaged: true })).toBe("READY");
+    expect(resolveAetherCoreState({ pendingApprovalsCount: 2 })).toBe("APPROVAL_REQUIRED");
+    expect(resolveAetherCoreState({ interrupted: true })).toBe("INTERRUPTED");
     expect(resolveAetherCoreState({})).toBe("IDLE");
 
-    expect(Object.keys(CORE_STATE_PROFILES)).toHaveLength(10);
+    expect(Object.keys(CORE_STATE_PROFILES)).toHaveLength(13);
   });
 
   it("renders WelcomeSequence with honest readiness states and allows instant skip", () => {

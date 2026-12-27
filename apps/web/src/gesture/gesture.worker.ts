@@ -80,7 +80,7 @@ self.onmessage = async (event: MessageEvent<MainToWorkerMessage>) => {
           delegate,
         },
         runningMode: "VIDEO",
-        numHands: 2,
+        numHands: msg.numHands ?? 2,
       });
 
     try {

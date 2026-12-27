@@ -51,8 +51,23 @@ export interface GestureEvent {
   progress?: number; // 0..1 for hold/dwell feedback
 }
 
+export type CapturePreset = "balanced" | "two-hand";
+
+export interface CapturePresetSpec {
+  id: CapturePreset;
+  label: string;
+  width: number;
+  height: number;
+  numHands: 1 | 2;
+}
+
+export const CAPTURE_PRESETS: Record<CapturePreset, CapturePresetSpec> = {
+  balanced: { id: "balanced", label: "BALANCED (320×240 · 1H)", width: 320, height: 240, numHands: 1 },
+  "two-hand": { id: "two-hand", label: "TWO-HAND (640×480 · 2H)", width: 640, height: 480, numHands: 2 },
+};
+
 export type MainToWorkerMessage =
-  | { type: "init"; wasmUrl: string; modelUrl: string; delegate: "CPU" | "GPU" }
+  | { type: "init"; wasmUrl: string; modelUrl: string; delegate: "CPU" | "GPU"; numHands?: 1 | 2 }
   | { type: "frame"; bitmap: ImageBitmap; timestamp: number; captureTime?: number }
   | { type: "dispose" };
 

@@ -5,11 +5,45 @@ import { dispatchGestureEvent, type GestureDispatchHandlers } from "./dispatch";
 import { VoiceGestureTargetBuffer } from "./fusion";
 import { GestureStateMachine } from "./machine";
 import {
+  CAPTURE_PRESETS,
   isWorkerToMainMessage,
+  type CapturePreset,
   type GestureEvent,
   type NormalizedHandResult,
 } from "./protocol";
+import { apiRequest, getStoredToken } from "../services/api";
 import { useGestureStore } from "../stores/gestureStore";
+
+const CAMERA_LEASE_TIMEOUT_MS = 1500;
+
+async function checkPythonCameraLease(): Promise<{ allowed: boolean; reason?: string }> {
+  if (!getStoredToken()) {
+    return { allowed: true };
+  }
+  const controller = new AbortController();
+  const timer =
+    typeof window !== "undefined"
+      ? window.setTimeout(() => controller.abort(), CAMERA_LEASE_TIMEOUT_MS)
+      : setTimeout(() => controller.abort(), CAMERA_LEASE_TIMEOUT_MS);
+  try {
+    const res = await apiRequest<{ camera?: { active?: boolean; consumers?: string[] } }>(
+      "/api/v1/vision/status",
+      { signal: controller.signal },
+    );
+    if (res?.camera?.active) {
+      const owners = (res.camera.consumers ?? []).join(", ") || "Python Vision";
+      return {
+        allowed: false,
+        reason: `Camera in use by ${owners}. Stop Sentinel/Vision camera first.`,
+      };
+    }
+    return { allowed: true };
+  } catch {
+    return { allowed: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const WASM_URL = "/mediapipe/wasm";
 const MODEL_URL = "/models/gesture_recognizer.task";
@@ -103,6 +137,8 @@ export function useGesture({
   const inFlightRef = useRef(false);
   const workerReadyRef = useRef(false);
   const workerRestartsRef = useRef(0);
+  const activeDelegateRef = useRef<"CPU" | "GPU">(delegate);
+  const capturePresetRef = useRef<CapturePreset>("balanced");
   const watchdogRef = useRef<number | null>(null);
   const hiddenTimerRef = useRef<number | null>(null);
   const rvfcHandleRef = useRef<number | null>(null);
@@ -119,6 +155,15 @@ export function useGesture({
   }, [handlers]);
 
   const flipHandedness = useGestureStore((s) => s.flipHandedness);
+  const capturePreset = useGestureStore((s) => s.capturePreset);
+
+  useEffect(() => {
+    activeDelegateRef.current = delegate;
+  }, [delegate]);
+
+  useEffect(() => {
+    capturePresetRef.current = capturePreset;
+  }, [capturePreset]);
 
   const machineRef = useRef(
     new GestureStateMachine({
@@ -245,8 +290,17 @@ export function useGesture({
       if (!activeRef.current) return;
       if (workerRestartsRef.current < 1) {
         workerRestartsRef.current += 1;
+        // Downgrade GPU -> CPU on Frame-0 or inference stall instead of retrying hung GPU delegate
+        if (activeDelegateRef.current === "GPU") {
+          activeDelegateRef.current = "CPU";
+          useGestureStore
+            .getState()
+            .setLastGesture(null, "GPU stalled — downgraded tracking worker to CPU");
+          cameraManager.setConsumerStatus("initialising", "GPU stalled — switching to CPU...");
+        } else {
+          cameraManager.setConsumerStatus("initialising", "Restarting tracking worker...");
+        }
         terminateWorker();
-        cameraManager.setConsumerStatus("initialising", "Restarting tracking worker...");
         spawnWorkerRef.current();
       } else {
         stopGesture("Tracking worker stalled twice — camera released");
@@ -422,11 +476,13 @@ export function useGesture({
           }
         };
 
+        const spec = CAPTURE_PRESETS[capturePresetRef.current] ?? CAPTURE_PRESETS.balanced;
         worker.postMessage({
           type: "init",
           wasmUrl: WASM_URL,
           modelUrl: MODEL_URL,
-          delegate,
+          delegate: activeDelegateRef.current,
+          numHands: spec.numHands,
         });
       } catch (err) {
         stopGesture(err instanceof Error ? err.message : "Worker unavailable");
@@ -439,9 +495,24 @@ export function useGesture({
     if (activeRef.current || locked) return;
     activeRef.current = true;
     workerRestartsRef.current = 0;
+    activeDelegateRef.current = delegate;
+    const presetSpec = CAPTURE_PRESETS[useGestureStore.getState().capturePreset] ?? CAPTURE_PRESETS.balanced;
+    capturePresetRef.current = presetSpec.id;
     useGestureStore.getState().setGestureModeEnabled(true);
     try {
-      const stream = await cameraManager.acquire("gesture");
+      const stream = await cameraManager.acquire(
+        "gesture",
+        {
+          video: {
+            width: { ideal: presetSpec.width },
+            height: { ideal: presetSpec.height },
+            frameRate: { ideal: 30 },
+            facingMode: "user",
+          },
+          audio: false,
+        },
+        checkPythonCameraLease,
+      );
       if (!activeRef.current) {
         cameraManager.release("gesture");
         return;
@@ -459,7 +530,7 @@ export function useGesture({
         .getState()
         .setLastGesture(null, err instanceof Error ? err.message : "Camera unavailable");
     }
-  }, [locked]);
+  }, [delegate, locked]);
 
   const toggleGesture = useCallback(async () => {
     if (activeRef.current || useGestureStore.getState().gestureModeEnabled) {

@@ -1,11 +1,14 @@
 export type AetherCoreState =
   | "INITIALISING"
   | "IDLE"
+  | "READY"
   | "LISTENING"
   | "PROCESSING"
   | "THINKING"
   | "SPEAKING"
   | "EXECUTING"
+  | "APPROVAL_REQUIRED"
+  | "INTERRUPTED"
   | "COMPLETED"
   | "ERROR"
   | "OFFLINE";
@@ -68,6 +71,25 @@ export const CORE_STATE_PROFILES: Record<AetherCoreState, CoreStateProfile> = {
     bloomIntensity: 0.42,
     wireframeOpacity: 0.26,
     tone: "accent",
+  },
+  READY: {
+    state: "READY",
+    label: "READY",
+    sublabel: "ASSISTANT ENGAGED · AWAITING INPUT",
+    primaryHex: "#3FD8FF",
+    secondaryHex: "#16243A",
+    accentHex: "#EDF3FF",
+    coreIntensity: 1.08,
+    ringSpeed: 0.52,
+    innerSpeed: 0.64,
+    particleSpeed: 0.48,
+    particleRadius: 1.04,
+    pulseFrequency: 1.65,
+    pulseAmplitude: 0.03,
+    scanSpeed: 0.85,
+    bloomIntensity: 0.48,
+    wireframeOpacity: 0.32,
+    tone: "ok",
   },
   LISTENING: {
     state: "LISTENING",
@@ -163,6 +185,44 @@ export const CORE_STATE_PROFILES: Record<AetherCoreState, CoreStateProfile> = {
     bloomIntensity: 0.52,
     wireframeOpacity: 0.42,
     tone: "accent",
+  },
+  APPROVAL_REQUIRED: {
+    state: "APPROVAL_REQUIRED",
+    label: "APPROVAL REQUIRED",
+    sublabel: "MUTATION GATED · MANUAL SIGN-OFF NEEDED",
+    primaryHex: "#FF9B2A",
+    secondaryHex: "#2F1E0E",
+    accentHex: "#EDF3FF",
+    coreIntensity: 1.15,
+    ringSpeed: 0.48,
+    innerSpeed: 0.35,
+    particleSpeed: 0.38,
+    particleRadius: 1.02,
+    pulseFrequency: 1.4,
+    pulseAmplitude: 0.028,
+    scanSpeed: 0.9,
+    bloomIntensity: 0.46,
+    wireframeOpacity: 0.36,
+    tone: "warn",
+  },
+  INTERRUPTED: {
+    state: "INTERRUPTED",
+    label: "INTERRUPTED",
+    sublabel: "GENERATION & AUDIO HALTED BY OPERATOR",
+    primaryHex: "#FF9B2A",
+    secondaryHex: "#2F1E0E",
+    accentHex: "#EDF3FF",
+    coreIntensity: 0.85,
+    ringSpeed: 0.18,
+    innerSpeed: 0.12,
+    particleSpeed: 0.16,
+    particleRadius: 0.98,
+    pulseFrequency: 0.9,
+    pulseAmplitude: 0.015,
+    scanSpeed: 0.35,
+    bloomIntensity: 0.3,
+    wireframeOpacity: 0.28,
+    tone: "warn",
   },
   COMPLETED: {
     state: "COMPLETED",

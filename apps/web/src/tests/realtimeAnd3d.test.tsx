@@ -353,7 +353,7 @@ describe("Status Indicators, Routing, and GPU Fallback", () => {
     expect(screen.getByText("SPEND / TODAY")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /AGENT FLEET/i }));
+      fireEvent.click(screen.getByRole("button", { name: /^AGENT FLEET$/i }));
     });
     expect(onNavigate).toHaveBeenCalledWith("agents");
   });

@@ -92,6 +92,7 @@ class BrowserCameraManager {
   async acquire(
     consumer: CameraConsumerId,
     constraints: MediaStreamConstraints = DEFAULT_CONSTRAINTS,
+    arbitrationCheck?: () => Promise<{ allowed: boolean; reason?: string }>,
   ): Promise<MediaStream> {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       this.status = "unavailable";
@@ -115,7 +116,7 @@ class BrowserCameraManager {
       this.consumers.add(consumer);
       const stream = await this.inFlightAcquire;
       if (!this.consumers.has(consumer)) {
-        // Released while getUserMedia was still pending
+        // Released while acquisition was still pending
         if (this.consumers.size === 0) this.forceShutdown();
         throw new Error("Camera acquisition cancelled");
       }
@@ -128,9 +129,35 @@ class BrowserCameraManager {
     this.errorMessage = null;
     this.emit();
 
-    const promise = navigator.mediaDevices
-      .getUserMedia(constraints)
-      .then((stream) => {
+    const promise = (async () => {
+      let leaseBlocked = false;
+      try {
+        if (arbitrationCheck) {
+          let blockedByLease = false;
+          let blockedReason = "Camera currently held by Python Sentinel/Vision";
+          try {
+            const lease = await arbitrationCheck();
+            if (!lease.allowed) {
+              blockedByLease = true;
+              blockedReason = lease.reason || blockedReason;
+            }
+          } catch {
+            // Offline/auth-unavailable arbitration check fails open to browser permission prompt
+          }
+          if (this.acquireEpoch !== epoch || !this.consumers.has(consumer)) {
+            throw new Error("Camera acquisition cancelled");
+          }
+          if (blockedByLease) {
+            leaseBlocked = true;
+            this.consumers.delete(consumer);
+            this.status = "in_use";
+            this.errorMessage = blockedReason;
+            this.emit();
+            throw new Error(blockedReason);
+          }
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
         if (this.acquireEpoch !== epoch || !this.consumers.has(consumer)) {
           stream.getTracks().forEach((t) => t.stop());
           throw new Error("Camera acquisition cancelled");
@@ -141,11 +168,11 @@ class BrowserCameraManager {
         this.errorMessage = null;
         this.emit();
         return stream;
-      })
-      .catch((err: unknown) => {
-        if (this.acquireEpoch === epoch) {
+      } catch (err: unknown) {
+        if (this.acquireEpoch === epoch && !leaseBlocked) {
           this.consumers.delete(consumer);
           const name = err instanceof Error ? err.name : "";
+          const msg = err instanceof Error ? err.message : "";
           if (name === "NotReadableError" || name === "TrackStartError") {
             this.status = "in_use";
             this.errorMessage = "Camera in use by another application";
@@ -155,22 +182,22 @@ class BrowserCameraManager {
           } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
             this.status = "permission_required";
             this.errorMessage = "Camera permission denied";
-          } else if (err instanceof Error && err.message === "Camera acquisition cancelled") {
+          } else if (msg === "Camera acquisition cancelled") {
             this.status = "suspended";
             this.errorMessage = null;
           } else {
             this.status = "error";
-            this.errorMessage = err instanceof Error ? err.message : "Camera initialization failed";
+            this.errorMessage = msg || "Camera initialization failed";
           }
           this.emit();
         }
         throw err;
-      })
-      .finally(() => {
-        if (this.inFlightAcquire === promise) {
+      } finally {
+        if (this.acquireEpoch === epoch) {
           this.inFlightAcquire = null;
         }
-      });
+      }
+    })();
 
     this.inFlightAcquire = promise;
     return promise;
@@ -188,6 +215,7 @@ class BrowserCameraManager {
   /** Immediately stop all video tracks and invalidate any in-flight permission requests. */
   forceShutdown(nextStatus: CameraLifecycleStatus = "permission_required"): void {
     this.acquireEpoch += 1;
+    this.inFlightAcquire = null;
     this.consumers.clear();
     if (this.stream) {
       this.stream.getTracks().forEach((track) => {
