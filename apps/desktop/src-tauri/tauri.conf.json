@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' http://127.0.0.1:8420 ws://127.0.0.1:8420; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'"
+      "csp": "default-src 'self' http://127.0.0.1:8420 ws://127.0.0.1:8420; connect-src 'self' http://127.0.0.1:8420 ws://127.0.0.1:8420 https://iudlvjrakukmfahexdac.supabase.co wss://iudlvjrakukmfahexdac.supabase.co; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'"
     }
   }
 }
