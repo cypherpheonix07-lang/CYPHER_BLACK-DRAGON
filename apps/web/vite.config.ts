@@ -4,7 +4,11 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  envDir: "../..",
   plugins: [react(), tailwindcss()],
+  worker: {
+    format: "es",
+  },
   resolve: {
     dedupe: ["three"],
   },
@@ -21,11 +25,13 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    pool: "threads",
+    fileParallelism: false,
     testTimeout: 20000,
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
   },
   server: {
-    host: "::",
+    host: "127.0.0.1",
     port: 5173,
     proxy: {
       "/api": {
@@ -47,7 +53,7 @@ export default defineConfig({
     },
   },
   preview: {
-    host: "::",
+    host: "127.0.0.1",
     port: 4173,
   },
 });

@@ -1,7 +1,9 @@
 # AETHER Cognitive OS — Frontend Visual Verification
 
+> **Historical snapshot (`2026-12-15`):** Captures verification of the Concept D Cognitive OS redesign prior to the `2026-12-23`/`2026-12-26` 3D Welcome & `holo` Command Centre updates. See root [CHANGELOG.md](../../CHANGELOG.md).
+
 ## 1. Architecture & Reference Baseline
-- **Active Frontend System:** Concept D AETHER Cognitive Operating System (`docs/aether-frontend/AETHER_FINAL_DESIGN_DECISION.md`) implemented in `apps/web/src/`.
+- **Active Frontend System:** Concept D AETHER Cognitive Operating System ([discovery/AETHER_FINAL_DESIGN_DECISION.md](discovery/AETHER_FINAL_DESIGN_DECISION.md)) implemented in `apps/web/src/`.
 - **Theme System:** 5 live-switchable semantic themes (`CYAN`, `BLUE`, `EMBER`, `ICE`, `LIGHT`) driven by `--os-*` custom properties in `apps/web/src/styles/aether-os.css` and `apps/web/src/stores/aetherThemeStore.ts` (including high-contrast `--os-on-accent` foreground tokens across solid accent controls).
 - **Retirements Completed:** Removed superseded Iron-Man/J.A.R.V.I.S. HUD components (`TacticalDock.tsx`, `ReactorCore.tsx`, `RadialLauncher.tsx`, `AetherCore.tsx`, `JarvisBackground3D.tsx`, `ParticleBackground.tsx`, `AetherCoreScene.tsx`, `AetherCoreModel.tsx`, `SpatialPanel.tsx`, `ParticleField.tsx`), duplicate `pages/LiveConsolePage.tsx`, unused `.jarvis-*` / `.wing-*` CSS rules, and dead legacy views (`AgentCommandView`, `AutomationStudioView`).
 

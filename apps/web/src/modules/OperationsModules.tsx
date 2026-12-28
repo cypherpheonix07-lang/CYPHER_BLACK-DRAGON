@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { HUDFrame as HudFrame } from "../components/hud/HUDFrame";
 import { DataFreshnessBadge } from "../components/status/DataFreshnessBadge";
+import { DatabaseBackendBadge } from "../components/status/DatabaseBackendBadge";
 import { apiRequest } from "../services/api";
 import {
   AETHER_PALETTES,
@@ -513,6 +514,7 @@ export function AnalyticsDiagnosticsView({
 
 export function SettingsAdminView({
   user,
+  capabilities,
   perspective3D,
   reducedMotion,
   performanceMode,
@@ -520,6 +522,7 @@ export function SettingsAdminView({
   onLockedError,
 }: {
   user: UserProfileInfo;
+  capabilities?: SystemCapabilities | null;
   perspective3D: boolean;
   reducedMotion: boolean;
   performanceMode: boolean;
@@ -542,6 +545,24 @@ export function SettingsAdminView({
     pair_token: string;
   } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [fetchedCapabilities, setFetchedCapabilities] =
+    useState<SystemCapabilities | null>(null);
+
+  useEffect(() => {
+    if (capabilities !== undefined) return;
+    let cancelled = false;
+    apiRequest<SystemCapabilities>("/api/v1/system/capabilities")
+      .then((res) => {
+        if (!cancelled) setFetchedCapabilities(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [capabilities]);
+
+  const resolvedCapabilities =
+    capabilities !== undefined ? capabilities : fetchedCapabilities;
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -789,6 +810,17 @@ export function SettingsAdminView({
               </div>
             )}
           </div>
+          {resolvedCapabilities?.database && (
+            <div className="aether-os-inset flex items-center justify-between gap-2 p-2.5">
+              <span
+                className="aether-mono text-[10px]"
+                style={{ color: "var(--os-text-secondary)" }}
+              >
+                DATABASE BACKEND
+              </span>
+              <DatabaseBackendBadge database={resolvedCapabilities.database} />
+            </div>
+          )}
           <div
             className="aether-os-inset p-2.5 text-[11px]"
             style={{ color: "var(--os-text-secondary)" }}

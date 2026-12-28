@@ -9,6 +9,9 @@ export interface ResolveCoreStateInput {
   agentState?: AgentState;
   wsStatus?: WsConnectionStatus;
   voiceMode?: "idle" | "listening" | "processing" | "speaking";
+  assistantEngaged?: boolean;
+  pendingApprovalsCount?: number;
+  interrupted?: boolean;
   recentlyCompleted?: boolean;
   hasError?: boolean;
   isOffline?: boolean;
@@ -20,6 +23,7 @@ export function resolveAetherCoreState(input: ResolveCoreStateInput): AetherCore
   if (input.coreState === "LOCKED" || input.coreState === "WARNING" || input.agentState === "alert") {
     return "ERROR";
   }
+  if (input.interrupted) return "INTERRUPTED";
   if (input.voiceMode === "listening" || input.coreState === "LISTENING" || input.agentState === "listening") {
     return "LISTENING";
   }
@@ -29,8 +33,10 @@ export function resolveAetherCoreState(input: ResolveCoreStateInput): AetherCore
   if (input.coreState === "EXECUTING") return "EXECUTING";
   if (input.agentState === "thinking") return "THINKING";
   if (input.voiceMode === "processing" || input.coreState === "PROCESSING") return "PROCESSING";
+  if ((input.pendingApprovalsCount ?? 0) > 0) return "APPROVAL_REQUIRED";
   if (input.recentlyCompleted) return "COMPLETED";
   if (input.isOffline || input.coreState === "OFFLINE" || input.wsStatus === "error") return "OFFLINE";
+  if (input.assistantEngaged) return "READY";
   return "IDLE";
 }
 

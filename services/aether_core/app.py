@@ -9,6 +9,7 @@ import time
 import uuid
 from typing import Any, Dict, Optional
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -24,7 +25,7 @@ from services.aether_core.api.python_first_router import router as python_first_
 from services.aether_core.api.sentinel_router import router as sentinel_router
 from services.aether_core.api.ws import router as ws_router
 from services.aether_core.config import BASE_DIR, Settings, get_settings
-from services.aether_core.db.base import close_db, get_session_factory, init_db
+from services.aether_core.db.base import close_db, get_db_status, get_session_factory, init_db
 from services.aether_core.db.seed import seed_defaults
 from services.aether_core.system.resource_manager import resource_manager
 from services.aether_core.vision.camera_manager import camera_manager
@@ -32,13 +33,37 @@ from services.aether_core.voice.tts_stt import probe_audio_capabilities
 
 logger = logging.getLogger("aether.http")
 
+_SUPABASE_PROBE_TTL_SECONDS = 60.0
+_supabase_probe_cache: Dict[str, tuple[float, Optional[bool]]] = {}
+
+
+async def _probe_supabase_url(cfg: Settings) -> Optional[bool]:
+    """Cached 60s reachability check for Supabase Auth health endpoint (skipped in test env)."""
+    if cfg.aether_env == "test" or not cfg.supabase_configured:
+        return None
+    cache_key = cfg.supabase_project_host
+    now = time.monotonic()
+    cached = _supabase_probe_cache.get(cache_key)
+    if cached and (now - cached[0]) < _SUPABASE_PROBE_TTL_SECONDS:
+        return cached[1]
+    url = f"{cfg.supabase_url.rstrip('/')}/auth/v1/health"
+    reachable = False
+    try:
+        async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
+            resp = await client.get(url, headers={"apikey": cfg.effective_supabase_publishable_key})
+            reachable = 200 <= resp.status_code < 400
+    except Exception:
+        reachable = False
+    _supabase_probe_cache[cache_key] = (now, reachable)
+    return reachable
+
 
 def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     cfg = custom_settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        await init_db(cfg.database_url)
+        await init_db(cfg.database_url, settings=cfg)
         factory = get_session_factory()
         async with factory() as session:
             await seed_defaults(session, cfg)
@@ -94,15 +119,22 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         async with factory() as session:
             await session.execute(text("SELECT 1"))
         rec = resource_manager.evaluate()
+        db_status = get_db_status()
         return {
             "ready": True,
             "database": "connected",
+            "database_backend": db_status["backend"],
+            "database_fallback_active": db_status["fallback_active"],
+            "database_fallback_reason": db_status["fallback_reason"],
+            "supabase_configured": cfg.supabase_configured,
             "quality_mode": rec.quality_mode,
             "ram_available_gb": rec.ram_available_gb,
         }
 
     @app.get("/api/v1/system/capabilities")
     async def system_capabilities() -> Dict[str, Any]:
+        db_status = get_db_status()
+        supabase_reachable = await _probe_supabase_url(cfg)
         return {
             "platform": "windows_local_first",
             "providers": {
@@ -113,6 +145,18 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
                 "google_oauth_set": bool(cfg.google_client_id and cfg.google_client_secret),
                 "home_assistant_set": bool(cfg.home_assistant_url and cfg.home_assistant_token),
                 "mqtt_set": bool(cfg.mqtt_broker_host),
+                "supabase_configured": cfg.supabase_configured,
+            },
+            "database": {
+                "backend": db_status["backend"],
+                "pool_mode": db_status["pool_mode"],
+                "fallback_active": db_status["fallback_active"],
+                "fallback_reason": db_status["fallback_reason"],
+                "supabase_configured": cfg.supabase_configured,
+                "supabase_storage_enabled": cfg.supabase_storage_enabled,
+                "supabase_secret_set": cfg.supabase_secret_configured,
+                "supabase_url_reachable": supabase_reachable,
+                "supabase_project_host": cfg.supabase_project_host,
             },
             "audio": probe_audio_capabilities(),
             "simulated_devices_enabled": cfg.simulated_devices_enabled,

@@ -51,8 +51,17 @@ export function ModelLoadingBoundary({
     >
       <Suspense
         fallback={
-          <div className="flex min-h-[220px] w-full items-center justify-center rounded border border-[#00E5FF]/20 bg-[#04070D]/85">
-            <span className="font-mono-tech animate-pulse text-[11px] tracking-widest text-[#00E5FF]">
+          <div
+            className="flex min-h-[220px] w-full items-center justify-center rounded border"
+            style={{
+              borderColor: "rgb(var(--os-border-rgb) / 0.24)",
+              backgroundColor: "color-mix(in srgb, var(--os-bg-canvas) 88%, transparent)",
+            }}
+          >
+            <span
+              className="font-mono-tech animate-pulse text-[11px] tracking-widest"
+              style={{ color: "rgb(var(--os-accent-rgb))" }}
+            >
               INITIALIZING 3D TELEMETRY STAGE...
             </span>
           </div>

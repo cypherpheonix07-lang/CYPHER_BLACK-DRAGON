@@ -41,7 +41,7 @@ if (fs.existsSync(path.join(root, "backend", "integration_server.py"))) {
 }
 
 children.push(
-  spawn(process.execPath, [viteBin, "--host", "::", "--port", "5173"], {
+  spawn(process.execPath, [viteBin, "--host", "127.0.0.1", "--port", "5173"], {
     cwd: webDir,
     stdio: "inherit",
   })

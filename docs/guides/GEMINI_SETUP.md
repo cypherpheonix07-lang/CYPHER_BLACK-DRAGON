@@ -5,8 +5,10 @@ Set your Google AI Studio Gemini API key in gitignored `.env` (starts with `AIza
 
 ```env
 GEMINI_API_KEY=AIza...
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_TEST_MODEL=gemini-3.5-flash-lite
 ```
+
+> **Note:** Legacy `gemini-2.5-flash` returned HTTP `404` during live probing (see [API_PROVIDER_VERIFICATION.md](../api/API_PROVIDER_VERIFICATION.md)); `.env.example` uses `gemini-3.5-flash-lite`.
 
 ## 2. Official SDK Integration
 AETHER uses the official `google-genai` SDK (`from google import genai`) in `backend/aether/integrations/ai_providers/gemini_provider.py`.

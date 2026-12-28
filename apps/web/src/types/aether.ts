@@ -160,6 +160,18 @@ export interface LiveTelemetry {
   top_processes: Array<{ pid: number; name: string; memory_mb: number }>;
 }
 
+export interface DatabaseCapabilityInfo {
+  backend: "sqlite" | "postgres" | string;
+  pool_mode?: string | null;
+  fallback_active: boolean;
+  fallback_reason?: string | null;
+  supabase_configured: boolean;
+  supabase_storage_enabled?: boolean;
+  supabase_secret_set?: boolean;
+  supabase_url_reachable?: boolean | null;
+  supabase_project_host?: string | null;
+}
+
 export interface SystemCapabilities {
   platform: string;
   providers: Record<string, boolean>;
@@ -170,4 +182,5 @@ export interface SystemCapabilities {
   };
   simulated_devices_enabled: boolean;
   sentinel_default_grace_seconds: number;
+  database?: DatabaseCapabilityInfo;
 }

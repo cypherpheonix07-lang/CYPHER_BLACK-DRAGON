@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { cameraManager } from "../gesture/cameraManager";
 import { useHudStore } from "../stores/hudStore";
 import { countExtendedFingers, hslToRgb } from "../utils/rgbColor";
 
@@ -11,6 +12,7 @@ export interface HandLandmarkPoint {
 /**
  * Evaluate 21 MediaPipe hand landmarks and drive real-time RGB state,
  * 3D parallax, and core glow intensity.
+ * Preserved for unit compatibility; HUD status colours are driven by theme tokens.
  */
 export function processHandLandmarksForRgb(lm: HandLandmarkPoint[]): {
   fingers: number;
@@ -54,12 +56,11 @@ export function processHandLandmarksForRgb(lm: HandLandmarkPoint[]): {
 }
 
 /**
- * Hook providing opt-in webcam hand gesture tracking via @mediapipe/tasks-vision.
- * Never starts the webcam automatically; stops all media tracks cleanly on toggle or unmount.
+ * Legacy compatibility hook backed by the single ref-counted CameraManager.
+ * Real-time hand gesture inference now runs through the unified ES worker in `gesture/useGesture.ts`.
  */
 export function useHandGestureRgb() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const rafRef = useRef<number>(0);
   const activeRef = useRef<boolean>(false);
 
   const gestureEnabled = useHudStore((s) => s.gestureEnabled);
@@ -68,11 +69,8 @@ export function useHandGestureRgb() {
 
   const stopGesture = useCallback(() => {
     activeRef.current = false;
-    cancelAnimationFrame(rafRef.current);
-    const vid = videoRef.current;
-    const stream = vid?.srcObject as MediaStream | null;
-    stream?.getTracks().forEach((track) => track.stop());
-    if (vid) vid.srcObject = null;
+    cameraManager.release("gesture");
+    if (videoRef.current) videoRef.current.srcObject = null;
     useHudStore.getState().setGestureState(false, "Standby", null);
   }, []);
 
@@ -82,70 +80,26 @@ export function useHandGestureRgb() {
       return;
     }
 
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      useHudStore.getState().setGestureState(false, "Camera unavailable", null);
-      return;
-    }
-
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 320, height: 240 },
-      });
+      const stream = await cameraManager.acquire("gesture");
       activeRef.current = true;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.play?.().catch(() => {});
       }
-      useHudStore.getState().setGestureState(true, "Camera active — loading HandLandmarker...", null);
-      useHudStore.getState().setHudStatusLine("Hand Gesture RGB control activated.");
-
-      try {
-        const vision = await import("@mediapipe/tasks-vision");
-        const fileset = await vision.FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm"
-        );
-        const landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          },
-          runningMode: "VIDEO",
-          numHands: 1,
-        });
-
-        if (!activeRef.current) return;
-        useHudStore.getState().setGestureState(true, "Show hand...", null);
-
-        const detectLoop = () => {
-          if (!activeRef.current || !videoRef.current) return;
-          const video = videoRef.current;
-          if (video.readyState >= 2) {
-            const res = landmarker.detectForVideo(video, performance.now());
-            if (res.landmarks && res.landmarks[0]) {
-              processHandLandmarksForRgb(res.landmarks[0]);
-            } else {
-              useHudStore.getState().setGestureState(true, "Show hand...", null);
-            }
-          }
-          rafRef.current = requestAnimationFrame(detectLoop);
-        };
-        rafRef.current = requestAnimationFrame(detectLoop);
-      } catch {
-        if (activeRef.current) {
-          useHudStore
-            .getState()
-            .setGestureState(true, "Camera active (MediaPipe CDN offline — use RGB keys 1-5)", null);
-        }
-      }
-    } catch {
+      useHudStore.getState().setGestureState(true, "Camera active — unified worker ready", null);
+      useHudStore.getState().setHudStatusLine("Hand Gesture control activated.");
+    } catch (err) {
       activeRef.current = false;
-      useHudStore.getState().setGestureState(false, "Camera permission denied", null);
+      cameraManager.release("gesture");
+      const msg = err instanceof Error ? err.message : "Camera permission denied";
+      useHudStore.getState().setGestureState(false, msg, null);
     }
   }, [stopGesture]);
 
   useEffect(() => {
     return () => {
-      stopGesture();
+      if (activeRef.current) stopGesture();
     };
   }, [stopGesture]);
 

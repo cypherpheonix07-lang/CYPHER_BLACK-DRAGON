@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
 interface SystemTelemetrySceneProps {
   perCore: number[];
@@ -12,7 +13,19 @@ interface SystemTelemetrySceneProps {
   performanceMode?: boolean;
 }
 
-function TelemetryColumns({ perCore, ramPercent }: { perCore: number[]; ramPercent: number }) {
+function TelemetryColumns({
+  perCore,
+  ramPercent,
+  accent,
+  warn,
+  crit,
+}: {
+  perCore: number[];
+  ramPercent: number;
+  accent: string;
+  warn: string;
+  crit: string;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const cores = perCore.length > 0 ? perCore.slice(0, 16) : [0, 0, 0, 0];
 
@@ -30,8 +43,8 @@ function TelemetryColumns({ perCore, ramPercent }: { perCore: number[]; ramPerce
       <mesh position={[0, ramHeight / 2, 0]}>
         <cylinderGeometry args={[0.28, 0.34, ramHeight, 16]} />
         <meshStandardMaterial
-          color={ramPercent > 85 ? "#FF5500" : "#FFB020"}
-          emissive={ramPercent > 85 ? "#FF5500" : "#FFB020"}
+          color={ramPercent > 85 ? crit : warn}
+          emissive={ramPercent > 85 ? crit : warn}
           emissiveIntensity={0.4}
           transparent
           opacity={0.85}
@@ -44,7 +57,7 @@ function TelemetryColumns({ perCore, ramPercent }: { perCore: number[]; ramPerce
         const h = Math.max(0.12, (pct / 100) * 1.75);
         const x = Math.cos(angle) * radius;
         const z = Math.sin(angle) * radius;
-        const color = pct > 80 ? "#FF2A2A" : pct > 55 ? "#FFB020" : "#00E5FF";
+        const color = pct > 80 ? crit : pct > 55 ? warn : accent;
         return (
           <mesh key={i} position={[x, h / 2, z]}>
             <boxGeometry args={[0.2, h, 0.2]} />
@@ -62,6 +75,7 @@ export function SystemTelemetryScene({
   qualityOverride = "AUTO",
   performanceMode = false,
 }: SystemTelemetrySceneProps) {
+  const theme = useThemeColors();
   return (
     <AdaptiveCanvas
       title="3D COMPUTE & MEMORY TOPOLOGY"
@@ -69,14 +83,21 @@ export function SystemTelemetryScene({
       cameraPosition={[0, 1.5, 4.35]}
       qualityOverride={qualityOverride}
       performanceMode={performanceMode}
+      accentColor={theme.accent}
       fallbackContent={
-        <div className="font-mono-tech text-[11px] text-[#00E5FF]">
+        <div className="font-mono-tech text-[11px]" style={{ color: theme.accent }}>
           {perCore.length} CORES · RAM {Math.round(ramPercent)}%
         </div>
       }
     >
-      <EnvironmentLighting />
-      <TelemetryColumns perCore={perCore} ramPercent={ramPercent} />
+      <EnvironmentLighting primaryColor={theme.accent} />
+      <TelemetryColumns
+        perCore={perCore}
+        ramPercent={ramPercent}
+        accent={theme.accent}
+        warn={theme.warn}
+        crit={theme.crit}
+      />
     </AdaptiveCanvas>
   );
 }

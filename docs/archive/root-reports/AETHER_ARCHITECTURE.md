@@ -1,6 +1,6 @@
 # AETHER System Architecture
 
-See also detailed specifications in [docs/AETHER/SYSTEM_ARCHITECTURE.md](file:///c:/Users/Phanindra/OneDrive/Desktop/CODING%20PROJECTS/CYPHER-BLACK_DRAGON/docs/AETHER/SYSTEM_ARCHITECTURE.md) and [docs/AETHER/DATABASE_DESIGN.md](file:///c:/Users/Phanindra/OneDrive/Desktop/CODING%20PROJECTS/CYPHER-BLACK_DRAGON/docs/AETHER/DATABASE_DESIGN.md).
+> **Historical snapshot (`2026-11-26`):** Archived from the repository root during the `42ddabc` docs reorganization. See also detailed specifications in [docs/architecture/SYSTEM_ARCHITECTURE.md](../../architecture/SYSTEM_ARCHITECTURE.md) and [docs/architecture/DATABASE_DESIGN.md](../../architecture/DATABASE_DESIGN.md).
 
 ## High-Level Topology (Local-First Modular Monolith)
 

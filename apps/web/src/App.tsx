@@ -439,7 +439,12 @@ export function App() {
               type="button"
               onClick={() => setAuthModalOpen(false)}
               aria-label="Close session dialog"
-              className="aether-os-focus absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center border border-[#5C92AC]/40 bg-[#080E16] text-[#EAF2F8] hover:border-[#00E5FF] hover:text-[#00E5FF]"
+              className="aether-os-focus absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center border transition hover:opacity-100"
+              style={{
+                borderColor: "rgb(var(--os-border-rgb) / 0.4)",
+                backgroundColor: "var(--os-bg-surface)",
+                color: "var(--os-text-primary)",
+              }}
             >
               <X className="h-4 w-4" />
             </button>

@@ -236,7 +236,7 @@ export function WelcomeSequence({
           ease: [0.22, 1, 0.36, 1],
         }}
         className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden"
-        style={{ backgroundColor: "#03060A", color: "#EAF2F8" }}
+        style={{ backgroundColor: "var(--os-bg-canvas)", color: "var(--os-text-primary)" }}
       >
         {/* Subtle grid emerging from darkness */}
         <motion.div
@@ -254,25 +254,25 @@ export function WelcomeSequence({
             className="aether-scan-sweep pointer-events-none fixed inset-x-0 top-0 h-[1px]"
             style={{
               background:
-                "linear-gradient(90deg, transparent 5%, rgba(0,229,255,0.45) 50%, transparent 95%)",
+                "linear-gradient(90deg, transparent 5%, rgb(var(--os-accent-rgb) / 0.45) 50%, transparent 95%)",
             }}
           />
         )}
 
         {/* Precision corner reticles */}
         <div aria-hidden="true" className="pointer-events-none fixed inset-4">
-          <span className="absolute top-0 left-0 h-5 w-5 border-t border-l border-[#00E5FF]/60" />
-          <span className="absolute top-0 right-0 h-5 w-5 border-t border-r border-[#00E5FF]/60" />
-          <span className="absolute bottom-0 left-0 h-5 w-5 border-b border-l border-[#00E5FF]/60" />
-          <span className="absolute right-0 bottom-0 h-5 w-5 border-r border-b border-[#00E5FF]/60" />
+          <span className="absolute top-0 left-0 h-5 w-5 border-t border-l" style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.6)" }} />
+          <span className="absolute top-0 right-0 h-5 w-5 border-t border-r" style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.6)" }} />
+          <span className="absolute bottom-0 left-0 h-5 w-5 border-b border-l" style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.6)" }} />
+          <span className="absolute right-0 bottom-0 h-5 w-5 border-r border-b" style={{ borderColor: "rgb(var(--os-accent-rgb) / 0.6)" }} />
         </div>
 
         {/* Top technical strip */}
         <header className="relative z-10 flex items-center justify-between px-6 pt-6 sm:px-10">
-          <div className="aether-mono flex items-center gap-3 text-[10px] tracking-[0.22em] text-[#9CB2C5]">
-            <Terminal className="h-3.5 w-3.5 text-[#00E5FF]" />
+          <div className="aether-mono flex items-center gap-3 text-[10px] tracking-[0.22em]" style={{ color: "var(--os-text-secondary)" }}>
+            <Terminal className="h-3.5 w-3.5" style={{ color: "rgb(var(--os-accent-rgb))" }} />
             <span>AETHER // COGNITIVE OS</span>
-            <span className="hidden text-[#60778C] sm:inline">
+            <span className="hidden sm:inline" style={{ color: "var(--os-text-muted)" }}>
               BOOT SEQUENCE 01
             </span>
           </div>
@@ -280,7 +280,12 @@ export function WelcomeSequence({
           <button
             type="button"
             onClick={finish}
-            className="aether-mono aether-os-focus inline-flex items-center gap-1.5 border border-[#00E5FF]/35 bg-[#080E16]/80 px-3 py-1.5 text-[10px] tracking-[0.16em] text-[#EAF2F8] transition hover:border-[#00E5FF] hover:text-[#00E5FF]"
+            className="aether-mono aether-os-focus inline-flex items-center gap-1.5 border px-3 py-1.5 text-[10px] tracking-[0.16em] transition hover:opacity-100"
+            style={{
+              borderColor: "rgb(var(--os-accent-rgb) / 0.35)",
+              backgroundColor: "color-mix(in srgb, var(--os-bg-surface) 80%, transparent)",
+              color: "var(--os-text-primary)",
+            }}
           >
             <span>SKIP INTRO</span>
             <ChevronRight className="h-3 w-3" />
@@ -302,7 +307,7 @@ export function WelcomeSequence({
           </div>
 
           <div className="mt-2 flex min-h-[168px] w-full max-w-2xl flex-col items-center text-center">
-            <div className="aether-mono text-[10px] tracking-[0.34em] text-[#00E5FF]/90">
+            <div className="aether-mono text-[10px] tracking-[0.34em]" style={{ color: "rgb(var(--os-accent-rgb) / 0.9)" }}>
               {initText || "AETHER INITIALISING"}
             </div>
 
@@ -310,7 +315,8 @@ export function WelcomeSequence({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: stage >= 2 ? 1 : 0, y: stage >= 2 ? 0 : 10 }}
               transition={{ duration: 0.45 }}
-              className="aether-display mt-3 text-2xl font-semibold tracking-[0.12em] text-[#EAF2F8] sm:text-4xl"
+              className="aether-display mt-3 text-2xl font-semibold tracking-[0.12em] sm:text-4xl"
+              style={{ color: "var(--os-text-primary)" }}
             >
               {welcomeText || headline}
             </motion.h1>
@@ -319,7 +325,8 @@ export function WelcomeSequence({
               initial={{ opacity: 0 }}
               animate={{ opacity: stage >= 3 ? 1 : 0 }}
               transition={{ duration: 0.35 }}
-              className="aether-mono mt-3.5 text-xs font-medium tracking-[0.32em] text-[#00E5FF] sm:text-sm"
+              className="aether-mono mt-3.5 text-xs font-medium tracking-[0.32em] sm:text-sm"
+              style={{ color: "rgb(var(--os-accent-rgb))" }}
             >
               {onlineText || "AETHER IS ONLINE."}
             </motion.div>
@@ -329,17 +336,18 @@ export function WelcomeSequence({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: stage >= 3 ? 1 : 0, y: stage >= 3 ? 0 : 8 }}
               transition={{ duration: 0.4 }}
-              className="mt-6 grid w-full max-w-xl grid-cols-1 gap-x-8 gap-y-2 border-t border-[#5C92AC]/25 pt-4 sm:grid-cols-2"
+              className="mt-6 grid w-full max-w-xl grid-cols-1 gap-x-8 gap-y-2 border-t pt-4 sm:grid-cols-2"
+              style={{ borderColor: "rgb(var(--os-border-rgb) / 0.24)" }}
             >
               {statusLines.map((line) => (
                 <div
                   key={line.label}
                   className="aether-mono flex items-center justify-between gap-3 text-[10px] tracking-[0.1em]"
                 >
-                  <span className="truncate text-[#9CB2C5]">{line.label}</span>
+                  <span className="truncate" style={{ color: "var(--os-text-secondary)" }}>{line.label}</span>
                   <span
                     className="shrink-0 font-medium"
-                    style={{ color: line.ok ? "#2EE6A6" : "#F5A623" }}
+                    style={{ color: line.ok ? "rgb(var(--os-ok-rgb))" : "rgb(var(--os-warn-rgb))" }}
                   >
                     {line.state}
                   </span>
@@ -351,16 +359,19 @@ export function WelcomeSequence({
 
         {/* Bottom progress instrumentation */}
         <footer className="relative z-10 flex flex-col gap-2 px-6 pb-6 sm:px-10">
-          <div className="h-[2px] w-full overflow-hidden bg-[#0D1622]">
+          <div className="h-[2px] w-full overflow-hidden" style={{ backgroundColor: "var(--os-bg-elevated)" }}>
             <motion.div
               initial={{ width: "8%" }}
               animate={{ width: `${Math.round(bootPhase * 100)}%` }}
               transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full bg-[#00E5FF]"
-              style={{ boxShadow: "0 0 12px rgba(0, 229, 255, 0.6)" }}
+              className="h-full"
+              style={{
+                backgroundColor: "rgb(var(--os-accent-rgb))",
+                boxShadow: "0 0 12px rgb(var(--os-accent-rgb) / 0.5)",
+              }}
             />
           </div>
-          <div className="aether-mono flex items-center justify-between text-[9px] tracking-[0.18em] text-[#60778C]">
+          <div className="aether-mono flex items-center justify-between text-[9px] tracking-[0.18em]" style={{ color: "var(--os-text-muted)" }}>
             <span>PRESS ENTER OR ESC TO ENTER COMMAND CENTRE</span>
             <span>
               {Math.round(bootPhase * 100)}% //{" "}

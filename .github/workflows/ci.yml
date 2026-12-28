@@ -1,8 +1,9 @@
 name: AETHER CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, "feat/**", "feature/**"]
   pull_request:
     branches: [main, master]
 
@@ -93,6 +94,10 @@ jobs:
       - name: Install frontend dependencies reproducibly
         run: npm --prefix apps/web ci
 
+      - name: Run ESLint on frontend source
+        working-directory: apps/web
+        run: npx --no-install eslint src
+
       - name: Run TypeScript typecheck
         run: npm --prefix apps/web run typecheck
 
@@ -110,4 +115,43 @@ jobs:
         with:
           name: aether-web-dist
           path: apps/web/dist
+          retention-days: 7
+
+  frontend-playwright-e2e:
+    name: Frontend Playwright E2E (HUD & Gesture Fallbacks)
+    needs: frontend-quality-and-3d
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@66f83c8206e0997178c8fd7bf1da9efccf5dd388
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install frontend dependencies reproducibly
+        run: npm --prefix apps/web ci
+
+      - name: Build production Vite SPA for preview server
+        run: npm --prefix apps/web run build
+
+      - name: Install Google Chrome & Playwright OS dependencies
+        working-directory: apps/web
+        run: npx --no-install playwright install --with-deps chrome
+
+      - name: Run Playwright E2E suite
+        working-directory: apps/web
+        run: npx --no-install playwright test --workers=2 --reporter=line
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aether-playwright-test-results
+          path: apps/web/test-results
+          if-no-files-found: ignore
           retention-days: 7

@@ -18,7 +18,14 @@ export interface VoiceCommandBarProps {
   voiceAvailable: boolean;
   voiceModeActive: boolean;
   lastError: string | null;
-  onSendCommand: (text: string, attachmentName?: string) => Promise<void>;
+  executionMode?: "LOCAL" | "CLOUD";
+  elevenLabsConfigured?: boolean;
+  boundTargetId?: string | null;
+  gestureStatusText?: string;
+  interruptSeq?: number;
+  muteToggleSeq?: number;
+  onSpeechStart?: (timestampMs: number) => void;
+  onSendCommand: (text: string, attachmentName?: string, speechStartMs?: number) => Promise<void>;
   onStopGeneration: () => void;
   onVoiceModeChange: (mode: "idle" | "listening" | "processing" | "speaking") => void;
   onAudioLevelChange: (level: number) => void;
@@ -53,6 +60,13 @@ export function VoiceCommandBar({
   voiceAvailable,
   voiceModeActive,
   lastError,
+  executionMode = "LOCAL",
+  elevenLabsConfigured = false,
+  boundTargetId = null,
+  gestureStatusText,
+  interruptSeq = 0,
+  muteToggleSeq = 0,
+  onSpeechStart,
   onSendCommand,
   onStopGeneration,
   onVoiceModeChange,
@@ -74,6 +88,9 @@ export function VoiceCommandBar({
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
   const mountedRef = useRef<boolean>(true);
   const captureSeqRef = useRef<number>(0);
+  const speechStartMsRef = useRef<number | null>(null);
+  const lastInterruptSeqRef = useRef<number>(interruptSeq);
+  const lastMuteSeqRef = useRef<number>(muteToggleSeq);
   const conversationModeRef = useRef<boolean>(false);
   const isProcessingRef = useRef<boolean>(isProcessing);
   const toggleMicRef = useRef<(overrideContinuous?: boolean) => Promise<void>>(async () => {});
@@ -143,7 +160,11 @@ export function VoiceCommandBar({
     const seq = ++captureSeqRef.current;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      speechStartMsRef.current = performance.now();
+      onSpeechStart?.(speechStartMsRef.current);
       if (!mountedRef.current || captureSeqRef.current !== seq) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -171,7 +192,11 @@ export function VoiceCommandBar({
         rafRef.current = requestAnimationFrame(tick);
       }
 
-      const Ctor = getSpeechRecognitionCtor();
+      // webkitSpeechRecognition sends audio to browser cloud STT; NEVER use it in LOCAL mode (§3 #13, §7)
+      const Ctor = executionMode === "CLOUD" ? getSpeechRecognitionCtor() : null;
+      if (executionMode === "LOCAL" && getSpeechRecognitionCtor()) {
+        setMicError("LOCAL mode: browser cloud STT disabled. Type command or switch to CLOUD mode.");
+      }
       if (Ctor) {
         const rec = new Ctor();
         rec.continuous = useContinuous;
@@ -189,7 +214,7 @@ export function VoiceCommandBar({
           const combined = (finalText + interim).trim();
           if (combined) setInput(combined);
           if (finalText.trim()) {
-            void onSendCommand(finalText.trim());
+            void onSendCommand(finalText.trim(), undefined, speechStartMsRef.current ?? undefined);
             setInput("");
             if (!conversationModeRef.current) {
               stopMicCapture();
@@ -223,6 +248,22 @@ export function VoiceCommandBar({
   useEffect(() => {
     toggleMicRef.current = toggleMic;
   });
+
+  // External barge-in (Open Palm) stops mic capture cleanly
+  useEffect(() => {
+    if (interruptSeq !== lastInterruptSeqRef.current) {
+      lastInterruptSeqRef.current = interruptSeq;
+      if (micActive) stopMicCapture();
+    }
+  });
+
+  // External mute toggle (Fist hold) toggles mic capture
+  useEffect(() => {
+    if (muteToggleSeq !== lastMuteSeqRef.current) {
+      lastMuteSeqRef.current = muteToggleSeq;
+      void toggleMicRef.current();
+    }
+  }, [muteToggleSeq]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -405,12 +446,40 @@ export function VoiceCommandBar({
           <span>{stateHint}</span>
         </span>
         <div className="hidden items-center gap-3 md:flex">
-          <button type="button" onClick={onOpenVoiceWorkspace} className="hover:text-[#00E5FF]">
-            VOICE: {voiceAvailable ? "READY" : "BROWSER ONLY"}
+          {boundTargetId && (
+            <span
+              className="border px-1.5 py-0.5 text-[8px]"
+              style={{
+                borderColor: "rgb(var(--os-accent-rgb) / 0.55)",
+                color: "rgb(var(--os-accent-rgb))",
+              }}
+            >
+              TARGET: {boundTargetId}
+            </span>
+          )}
+          {gestureStatusText && <span>GESTURE: {gestureStatusText}</span>}
+          {(elevenLabsConfigured || executionMode === "CLOUD") && (
+            <span
+              className="border px-1.5 py-0.5 text-[8px]"
+              style={{
+                borderColor: "rgb(var(--os-warn-rgb) / 0.55)",
+                color: "rgb(var(--os-warn-rgb))",
+              }}
+            >
+              CLOUD
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onOpenVoiceWorkspace}
+            className="transition hover:opacity-100"
+            style={{ color: "rgb(var(--os-accent-rgb))" }}
+          >
+            VOICE: {voiceAvailable ? (executionMode === "CLOUD" ? "CLOUD STT" : "LOCAL READY") : "UNAVAILABLE"}
           </button>
           <span>/ FOCUS</span>
           <span>CTRL+SHIFT+V VOICE</span>
-          <span>CTRL+K COMMANDS</span>
+          <span>CTRL+SHIFT+G CAM OFF</span>
         </div>
       </div>
     </div>

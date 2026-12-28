@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
+import pytest
+
+import services.aether_core.vision.gesture_engine as gesture_engine_module
 from services.aether_core.ai.memory import compute_local_embedding, cosine_similarity
 from services.aether_core.automation.engine import evaluate_conditions
 from services.aether_core.vision.gesture_engine import (
@@ -40,7 +44,13 @@ def _make_hand(open_fingers: tuple[bool, bool, bool, bool, bool], thumb_dir: flo
     return pts
 
 
-def test_gesture_kinematics_and_custom_ml_training() -> None:
+def test_gesture_kinematics_and_custom_ml_training(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    isolated_model_path = tmp_path / "custom_gesture_model.json"
+    monkeypatch.setattr(gesture_engine_module, "CUSTOM_MODEL_PATH", isolated_model_path)
+
     palm = _make_hand((True, True, True, True, True))
     fist = _make_hand((False, False, False, False, False))
     point = _make_hand((False, True, True, False, False))
@@ -66,6 +76,7 @@ def test_gesture_kinematics_and_custom_ml_training() -> None:
     feats = [extract_landmark_features(palm) for _ in range(4)] + [extract_landmark_features(fist) for _ in range(4)]
     labels = ["custom_alpha"] * 4 + ["custom_omega"] * 4
     report = model.train(feats, labels)
+    assert isolated_model_path.exists()
     assert report["accuracy"] == 1.0
     assert report["confusion_matrix"]["labels"] == ["custom_alpha", "custom_omega"]
     pred = model.predict(extract_landmark_features(palm))

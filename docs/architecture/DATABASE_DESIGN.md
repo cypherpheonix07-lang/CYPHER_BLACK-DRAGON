@@ -4,7 +4,7 @@
 - **Local-First Default:** `sqlite+aiosqlite:///./data/aether.db` with JSON float vectors and exact numpy cosine retrieval, enabling immediate zero-infrastructure startup on Windows.
 - **PostgreSQL + pgvector Production Target:** Full SQLAlchemy 2.0 schema + `docker-compose.yml` (`pgvector/pgvector:pg16`) + Alembic migrations (`services/aether_core/db/migrations/`).
 
-## Core Entities (30 Tables)
+## Core Entities (33 ORM Tables; 30 in Alembic `b297abdbe239`)
 1. `users` — Primary & future authorized accounts, role (`primary_admin`, `authorized_user`), status.
 2. `user_profiles` — Display name, callsign, timezone, HUD visual theme/perspective preferences.
 3. `authentication_credentials` — Argon2id hashes, WebAuthn FIDO2 credential IDs, public keys, sign counts, device names.
@@ -16,7 +16,7 @@
 9. `messages` — Role, content, model used, token/cost telemetry, intent metadata, safety annotations.
 10. `ai_providers` — OpenAI, Gemini, Anthropic, Ollama, LocalOffline configs & health state.
 11. `ai_models` — Model identifiers, context window, pricing estimates, capabilities, routing priority.
-12. `ai_agents` — The 10 specialized AETHER agents with tool scopes and system directives.
+12. `ai_agents` — The 11 seeded specialized AETHER agents with tool scopes and system directives (original 10 plus `system_agent`).
 13. `agent_tasks` — Queued/running/awaiting_approval/completed tasks with plan steps.
 14. `agent_executions` — Step-level tool execution telemetry, latency, confirmation state, outputs.
 15. `memory_entries` — Short/long-term personal memory, category, user approval flag, embedding vector, retention policy.
@@ -35,3 +35,10 @@
 28. `application_settings` — Key-value runtime policies (8s Sentinel grace period, threshold, performance/reduced-motion mode).
 29. `user_notes` — Persistent HUD scratchpad notes.
 30. `webauthn_challenges` — Ephemeral WebAuthn registration/authentication challenge store.
+
+### Added in `services/aether_core/db/models.py` (Pending Alembic Migration)
+> Created automatically at runtime via `Base.metadata.create_all` in `services/aether_core/db/base.py:init_db`; not yet included in Alembic revision `b297abdbe239`.
+
+31. `provider_test_runs` — Redacted AI provider validation/test execution history, HTTP status, latency, tokens, and error categories.
+32. `github_repo_bookmarks` — Saved GitHub repository references and evaluation metadata.
+33. `project_workspace_items` — Persisted local project workspace items and linked repositories.

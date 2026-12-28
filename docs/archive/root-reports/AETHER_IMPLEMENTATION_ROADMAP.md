@@ -1,6 +1,6 @@
 # AETHER Implementation Roadmap
 
-See also [docs/AETHER/IMPLEMENTATION_ROADMAP.md](file:///c:/Users/Phanindra/OneDrive/Desktop/CODING%20PROJECTS/CYPHER-BLACK_DRAGON/docs/AETHER/IMPLEMENTATION_ROADMAP.md).
+> **Historical snapshot (`2026-11-26`):** Archived from the repository root during the `42ddabc` docs reorganization. See also [docs/architecture/IMPLEMENTATION_ROADMAP.md](../../architecture/IMPLEMENTATION_ROADMAP.md).
 
 1. **Phase 0 — Forensics, Architecture & Git Baseline:** Environment audit, toolchain validation, `.gitignore`, `.env.example`, `pyproject.toml`, `docker-compose.yml`, initial Git commit.
 2. **Phase 1 — Core Python Backend & Database:** FastAPI app factory, WebSocket gateway, 27-entity SQLAlchemy schema, Alembic migrations, Argon2id + WebAuthn + JWT + AES-256-GCM crypto, rate limiting, audit logging.

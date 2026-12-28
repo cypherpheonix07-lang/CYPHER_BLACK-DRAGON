@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { apiRequest, setStoredToken } from "../../services/api";
+import { cameraManager } from "../../gesture/cameraManager";
 import { HUDFrame as HudFrame } from "../hud/HUDFrame";
 
 interface AuthPortalProps {
@@ -82,17 +83,14 @@ export function AuthPortal({
 
   const toggleCamera = async () => {
     if (cameraActive) {
-      const stream = videoRef.current?.srcObject as MediaStream | null;
-      stream?.getTracks().forEach((t) => t.stop());
+      cameraManager.release("auth");
       if (videoRef.current) videoRef.current.srcObject = null;
       setCameraActive(false);
       setCameraStatus("Camera stopped");
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 480, height: 360 },
-      });
+      const stream = await cameraManager.acquire("auth");
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }

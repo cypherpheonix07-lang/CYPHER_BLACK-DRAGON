@@ -9,13 +9,33 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     trace: "on-first-retry",
   },
+  webServer: {
+    command: "npm run preview",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: !process.env.CI,
+    timeout: 45_000,
+  },
   projects: [
     {
-      name: "chrome-desktop",
+      name: "chrome-1920x1080",
       use: {
         ...devices["Desktop Chrome"],
         channel: "chrome",
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1920, height: 1080 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
+      },
+    },
+    {
+      name: "chrome-1366x768",
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1366, height: 768 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
       },
     },
     {
@@ -24,6 +44,9 @@ export default defineConfig({
         ...devices["Pixel 7"],
         channel: "chrome",
         viewport: { width: 360, height: 800 },
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
       },
     },
     {
@@ -31,9 +54,9 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         channel: "chrome",
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1366, height: 768 },
         launchOptions: {
-          args: ["--disable-webgl", "--disable-3d-apis"],
+          args: ["--disable-webgl", "--disable-3d-apis", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
         },
       },
     },

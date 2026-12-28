@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { QualityTier } from "../../styles/tokens";
 import { AdaptiveCanvas } from "../shared/AdaptiveCanvas";
 import { EnvironmentLighting } from "../shared/EnvironmentLighting";
+import { useThemeColors } from "../shared/useThemeColors";
 
 export interface SpatialDeviceNode {
   id: string;
@@ -23,9 +24,15 @@ interface DeviceVisualizationProps {
 function DeviceClusterMesh({
   devices,
   selectedDeviceId,
+  accent,
+  warn,
+  muted,
 }: {
   devices: SpatialDeviceNode[];
   selectedDeviceId?: string | null;
+  accent: string;
+  warn: string;
+  muted: string;
 }) {
   const groupRef = useRef<THREE.Group>(null);
 
@@ -41,11 +48,11 @@ function DeviceClusterMesh({
     <group ref={groupRef}>
       <mesh>
         <octahedronGeometry args={[0.38, 1]} />
-        <meshStandardMaterial color="#00E5FF" wireframe emissive="#00E5FF" emissiveIntensity={0.4} />
+        <meshStandardMaterial color={accent} wireframe emissive={accent} emissiveIntensity={0.4} />
       </mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[1.55, 0.015, 10, 64]} />
-        <meshBasicMaterial color="#00AFCB" transparent opacity={0.35} />
+        <meshBasicMaterial color={accent} transparent opacity={0.35} />
       </mesh>
       {nodes.map((dev, idx) => {
         const angle = (idx / Math.max(1, nodes.length)) * Math.PI * 2;
@@ -53,7 +60,7 @@ function DeviceClusterMesh({
         const x = Math.cos(angle) * radius;
         const z = Math.sin(angle) * radius;
         const isSelected = dev.id === selectedDeviceId;
-        const color = dev.is_online ? (dev.is_simulated ? "#FFB020" : "#00E5FF") : "#5E7385";
+        const color = dev.is_online ? (dev.is_simulated ? warn : accent) : muted;
         return (
           <group key={dev.id} position={[x, isSelected ? 0.25 : 0, z]}>
             <mesh>
@@ -79,6 +86,7 @@ export function DeviceVisualization({
   qualityOverride = "AUTO",
   performanceMode = false,
 }: DeviceVisualizationProps) {
+  const theme = useThemeColors();
   const onlineCount = devices.filter((d) => d.is_online).length;
 
   return (
@@ -88,14 +96,21 @@ export function DeviceVisualization({
       cameraPosition={[0, 1.55, 4.1]}
       qualityOverride={qualityOverride}
       performanceMode={performanceMode}
+      accentColor={theme.accent}
       fallbackContent={
-        <div className="font-mono-tech text-[11px] text-[#00E5FF]">
+        <div className="font-mono-tech text-[11px]" style={{ color: theme.accent }}>
           {devices.length} REGISTERED · {onlineCount} ONLINE
         </div>
       }
     >
-      <EnvironmentLighting />
-      <DeviceClusterMesh devices={devices} selectedDeviceId={selectedDeviceId} />
+      <EnvironmentLighting primaryColor={theme.accent} />
+      <DeviceClusterMesh
+        devices={devices}
+        selectedDeviceId={selectedDeviceId}
+        accent={theme.accent}
+        warn={theme.warn}
+        muted={theme.textMuted}
+      />
     </AdaptiveCanvas>
   );
 }

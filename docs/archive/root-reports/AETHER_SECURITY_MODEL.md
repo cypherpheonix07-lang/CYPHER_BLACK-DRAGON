@@ -1,6 +1,6 @@
 # AETHER Security Model
 
-See also [docs/AETHER/SECURITY_ARCHITECTURE.md](file:///c:/Users/Phanindra/OneDrive/Desktop/CODING%20PROJECTS/CYPHER-BLACK_DRAGON/docs/AETHER/SECURITY_ARCHITECTURE.md).
+> **Historical snapshot (`2026-11-26`):** Archived from the repository root during the `42ddabc` docs reorganization. See also [docs/security/SECURITY_ARCHITECTURE.md](../../security/SECURITY_ARCHITECTURE.md).
 
 ## 1. Identity & Authentication Layers
 - **Primary Credentials:** Argon2id password hashing (`argon2-cffi`), enforced password strength, per-IP/per-account sliding-window rate limiting, and lockout tracking.

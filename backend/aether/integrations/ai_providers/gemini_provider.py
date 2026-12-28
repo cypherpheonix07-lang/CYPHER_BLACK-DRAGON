@@ -25,6 +25,7 @@ from backend.aether.integrations.ai_providers.base import (
 from backend.aether.integrations.ai_providers.error_classifier import classify_provider_error
 
 _VALIDATION_PREFERENCE = (
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
@@ -139,7 +140,7 @@ async def validate_gemini_key(api_key: str, preferred_model: Optional[str] = Non
                     target = candidate
                     break
         if not target:
-            target = model_ids[0] if model_ids else (preferred_model or "gemini-2.5-flash")
+            target = model_ids[0] if model_ids else (preferred_model or "gemini-3.5-flash-lite")
 
         preview, tin, tout = await asyncio.to_thread(_sync_generate, cleaned, target, "Reply with OK.", 24)
         lat = round((time.perf_counter() - t0) * 1000, 1)

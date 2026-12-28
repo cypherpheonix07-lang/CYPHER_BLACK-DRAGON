@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, master]
   push:
-    branches: [main, master]
+    branches: [main, master, "feat/**", "feature/**"]
 
 permissions:
   contents: read
@@ -40,8 +40,8 @@ jobs:
         run: pytest tests/unit/test_providers_and_github.py tests/integration/test_api_end_to_end.py -v
 
   protected-live-api-smoke:
-    name: Protected Live API Connectivity Smoke (Push / Dispatch Only)
-    if: github.event_name != 'pull_request'
+    name: Protected Live API Connectivity Smoke (Default Branch / Dispatch Only)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: integration-smoke
@@ -60,11 +60,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Run guarded non-paid GitHub connectivity & redacted key probe
+      - name: Run guarded non-paid GitHub connectivity probe
         env:
           AETHER_ENV: test
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -c "import asyncio, os; from backend.aether.integrations.ai_providers.github_provider import probe_github_connectivity; res = asyncio.run(probe_github_connectivity(os.getenv('GITHUB_TOKEN') or None)); print('GitHub state:', res.get('state'))"
