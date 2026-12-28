@@ -22,9 +22,10 @@ export interface DispatchOutcome {
  * Missing or unknown attributes default conservatively to T2 (focus-only).
  */
 export function resolveTargetRiskTier(targetId: string | null): GestureRiskTier {
-  if (!targetId || typeof document === "undefined") return "T0";
+  if (!targetId) return "T0";
+  if (typeof document === "undefined") return "T2";
   const el = document.querySelector(`[data-gesture-target="${CSS.escape(targetId)}"]`);
-  if (!el) return "T0";
+  if (!el) return "T2";
   const raw = el.getAttribute("data-gesture-tier");
   if (raw === "T0" || raw === "T1" || raw === "T2") return raw;
   return "T2";

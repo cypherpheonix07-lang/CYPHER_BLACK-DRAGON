@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cameraManager } from "../gesture/cameraManager";
-import { dispatchGestureEvent } from "../gesture/dispatch";
+import { dispatchGestureEvent, resolveTargetRiskTier } from "../gesture/dispatch";
 import { extractHandFeatures, mapActiveZoneToViewport } from "../gesture/features";
 import { OneEuroFilter1D } from "../gesture/filters";
 import { GESTURE_FIXTURES } from "../gesture/fixtures/gestureFixtures";
@@ -174,6 +174,13 @@ describe("Risk-tier enforcement, worker type guards & Voice+Gesture fusion", () 
     );
     expect(thumbT2.executed).toBe(false);
     expect(onFeedback).not.toHaveBeenCalled();
+
+    // Missing or unresolved DOM targets fail closed to T2 (never T0)
+    expect(resolveTargetRiskTier(null)).toBe("T0");
+    expect(resolveTargetRiskTier("missing-target")).toBe("T2");
+    vi.stubGlobal("CSS", { escape: (s: string) => s });
+    vi.stubGlobal("document", { querySelector: () => null });
+    expect(resolveTargetRiskTier("approval-unmounted")).toBe("T2");
   });
 
   it("validates protocol messages and rejects malformed worker payloads", () => {

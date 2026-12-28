@@ -316,6 +316,11 @@ test.describe("AETHER Cognitive OS E2E", () => {
     });
     await expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
 
+    // Wait for async overview mock to render the approval card before injecting T2 pinch
+    const approvalCard = page.locator('[data-gesture-target="approval-t1"]');
+    await expect(approvalCard).toBeVisible();
+    await expect(approvalCard).toHaveAttribute("data-gesture-tier", "T2");
+
     // Inject validated T2 PINCH on approval card -> focus-only (amber outline), approval remains pending
     await page.evaluate(() => {
       window.dispatchEvent(
@@ -333,8 +338,8 @@ test.describe("AETHER Cognitive OS E2E", () => {
         }),
       );
     });
-    await expect(page.locator('[data-gesture-target="approval-t1"]')).toHaveAttribute("data-t2-focused", "1");
-    await expect(page.locator('[data-gesture-target="approval-t1"]').getByText("Modify gateway")).toBeVisible();
+    await expect(approvalCard).toHaveAttribute("data-t2-focused", "1");
+    await expect(approvalCard.getByText("Modify gateway")).toBeVisible();
 
     // Camera privacy chip is visible and does not collapse
     await expect(page.getByTestId("camera-live-chip")).toBeVisible();

@@ -91,6 +91,7 @@ def _run_migrations_online(alembic_context: Any, config: Any) -> None:
             alembic_context.run_migrations()
 
 
+_config: Optional[Any]
 try:
     _config = context.config
 except (AttributeError, NameError):
